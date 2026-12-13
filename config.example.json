@@ -1,0 +1,76 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "open_browser": true,
+  "mode": "passive",
+  "allow_lan_reconnect": false,
+  "interval": 5,
+  "targets": [
+    "1.1.1.1",
+    "8.8.8.8"
+  ],
+  "thresholds": {
+    "slow_ms": 150,
+    "bad_ms": 400
+  },
+  "router": {
+    "driver": "tozed",
+    "ip": "auto",
+    "username": "admin",
+    "password": ""
+  },
+  "recovery": {
+    "enabled": true,
+    "fail_checks": 4,
+    "cooldown_s": 90,
+    "data_off_s": 5,
+    "reboot_after_reconnects": 2,
+    "max_reboots_per_hour": 2
+  },
+  "speedtest": {
+    "enabled": true,
+    "every_min": 180,
+    "seconds": 8
+  },
+  "alerts": {
+    "ntfy_server": "https://ntfy.sh",
+    "ntfy_topic": "",
+    "on_outage": true,
+    "min_outage_s": 20,
+    "on_slow": true,
+    "slow_minutes": 3
+  },
+  "slow_recovery": {
+    "enabled": true,
+    "ping_ms": 500,
+    "loss_pct": 10,
+    "minutes": 3,
+    "cooldown_min": 10,
+    "max_per_hour": 3,
+    "max_per_day": 12,
+    "escalate_restart": true
+  },
+  "anchor_guard": {
+    "enabled": true,
+    "avoid_band": "20",
+    "pre_evening": "18:30",
+    "evening": [
+      19,
+      23
+    ],
+    "after_recovery": true,
+    "evening_guard": true,
+    "max_tries": 4,
+    "max_per_hour": 2,
+    "max_per_day": 6
+  },
+  "towers": {
+    "opencellid_token": "",
+    "home_lat": null,
+    "home_lon": null,
+    "radius_km": 5,
+    "mcc": "",
+    "mnc": ""
+  },
+  "retention_days": 30
+}

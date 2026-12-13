@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evening analysis · Celltamer</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--line:#e6e8ec;--tx:#14171c;--mut:#6b7280;--soft:#f6f7f9;
+  --ok:#16a34a;--okbg:#e8f7ee;--warn:#d97706;--warnbg:#fff4e0;--bad:#dc2626;--badbg:#fdecec;--acc:#2563eb;--gw:#9ca3af;--pk:rgba(220,38,38,.07);
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1015;--card:#151a21;--line:#252c36;--tx:#e8ebf0;--mut:#8b94a3;--soft:#1b2129;
+  --okbg:#10291b;--warnbg:#2e2310;--badbg:#311516;--acc:#5b8cff;--gw:#6b7280;--pk:rgba(248,113,113,.08)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 20px 48px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:19px;margin:0;letter-spacing:-.01em}
+.sp{flex:1}
+a.back{color:var(--mut);text-decoration:none;font-size:13px}
+select,.btn{font:inherit;font-size:13px;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.card h3{margin:0 0 4px;font-size:14px}
+.card .sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+.verdict{border-left:5px solid var(--mut)}
+.verdict.problem{border-left-color:var(--bad)} .verdict.ok{border-left-color:var(--ok)} .verdict.collecting{border-left-color:var(--warn)}
+.vt{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:2px 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:6px}
+.problem .tag{background:var(--badbg);color:var(--bad)} .ok .tag{background:var(--okbg);color:var(--ok)} .collecting .tag{background:var(--warnbg);color:var(--warn)}
+.cause{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:10px}
+.cause b{display:block;margin-bottom:2px}
+.cause span{color:var(--mut);font-size:13px}
+.note{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--warnbg);color:var(--tx);font-size:13px}
+ol{margin:8px 0 0;padding-left:20px} li{margin:5px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:550;font-size:12px}
+td.pk{font-weight:650}
+canvas{width:100%;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.heat{display:grid;gap:2px;font-size:10.5px;font-family:var(--mono)}
+.heat div{height:22px;border-radius:3px;display:grid;place-items:center;color:rgba(0,0,0,.65)}
+.heat .lbl{background:none;color:var(--mut);justify-content:start;place-items:center start}
+.scale{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--mut);margin-top:8px}
+.scale i{width:22px;height:10px;border-radius:2px;display:inline-block}
+.muted{color:var(--mut)}
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="/">← Dashboard</a>
+    <h1>Evening analysis</h1>
+    <div class="sp"></div>
+    <label class="muted" style="font-size:13px">Slow window
+      <select id="win"><option value="19-22" selected>19:00–22:00</option><option value="18-23">18:00–23:00</option><option value="20-23">20:00–23:00</option><option value="12-15">12:00–15:00</option></select></label>
+    <select id="days"><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option></select>
+  </header>
+
+  <div class="card verdict" id="vcard">
+    <span class="tag" id="vtag">Analysing</span>
+    <div class="vt" id="vtitle">Loading…</div>
+    <div class="muted" id="vsum"></div>
+    <div id="vcauses"></div>
+    <div id="vnote"></div>
+    <div id="vact"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Ping by hour of day</h3>
+      <p class="sub">If only the blue line rises in the evening, the problem is outside your home. If the grey line rises too, it's your Wi-Fi.</p>
+      <canvas id="cPing" style="height:230px"></canvas>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Internet (median)</span><span><i style="background:var(--acc);opacity:.3;height:8px"></i>Worst 5%</span><span><i style="background:var(--gw)"></i>Router (Wi-Fi/LAN)</span><span><i style="background:var(--bad);opacity:.25;height:8px"></i>Slow window</span></div>
+    </div>
+    <div class="card">
+      <h3>Signal quality by hour</h3>
+      <p class="sub">If quality drops in the evening while you're not moving, the tower is overloaded. Higher is better.</p>
+      <canvas id="cSig" style="height:230px"></canvas>
+      <div class="legend"><span><i style="background:var(--warn)"></i>4G anchor RSRQ (dB)</span><span><i style="background:var(--bad)"></i>4G anchor SINR (dB)</span><span><i style="background:var(--ok)"></i>5G SINR (dB)</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Every day, every hour</h3>
+    <p class="sub">Median internet ping. Red squares mark outages. A red band at the same hours every day points to peak-time congestion.</p>
+    <div id="heat"></div>
+    <div class="scale"><span>ping:</span><i style="background:#bbf7d0"></i>&lt;50 <i style="background:#fde68a"></i>&lt;150 <i style="background:#fdba74"></i>&lt;400 <i style="background:#f87171"></i>&lt;1000 <i style="background:#991b1b"></i>1000+ / down <i style="background:var(--soft)"></i>no data</div>
+  </div>
+
+  <div class="card" id="ancCard" style="display:none">
+    <h3>By anchor band</h3>
+    <p class="sub">Your 4G anchor band carries the connection control in 5G NSA. B20 (800 MHz) is narrow and usually the busiest band in the evening.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Anchor</th><th>Time on it</th><th>Evening ping</th><th>Worst 5% (evening)</th><th>Other hours</th><th>4G anchor RSRQ / SINR</th><th>Down</th></tr></thead><tbody id="ancs"></tbody></table></div>
+  </div>
+
+  <div class="card" id="cellCard" style="display:none">
+    <h3>By cell (tower sector)</h3>
+    <p class="sub">Every cell your box used in this period. After re-aiming the outdoor unit, compare the new cell's <b>evening</b> ping with the old one.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Cell</th><th>PCI</th><th>Time on it</th><th>Evening ping</th><th>Worst 5% (evening)</th><th>Other hours</th><th>4G anchor RSRQ / SINR</th><th>5G SINR</th><th>Down</th></tr></thead><tbody id="cells"></tbody></table></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Slow window vs quiet hours</h3>
+      <p class="sub" id="evSub"></p>
+      <table><thead><tr><th>Measure</th><th>Slow window</th><th>Quiet hours</th></tr></thead><tbody id="ev"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>Home traffic by hour</h3>
+      <p class="sub">What your household downloads through the router. Big evening traffic with high ping = bufferbloat.</p>
+      <canvas id="cTraf" style="height:200px"></canvas>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Download (Mbps)</span><span><i style="background:var(--ok)"></i>Upload (Mbps)</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D = null;
+
+function setup(cv){ const d=devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight; cv.width=w*d; cv.height=h*d; const g=cv.getContext('2d'); g.scale(d,d); return [g,w,h]; }
+function nice(v){ const p=Math.pow(10,Math.floor(Math.log10(v))); for (const m of [1,2,2.5,5,10]) if (m*p>=v) return m*p; return 10*p; }
+function hourChart(cv, series, {yMin=0, yMax, fmt=v=>Math.round(v), band}={}){
+  const [g,w,h] = setup(cv), P={l:40,r:8,t:8,b:20}, pw=w-P.l-P.r, ph=h-P.t-P.b;
+  const all = series.flatMap(s=>s.data.concat(s.hi||[])).filter(v=>v!=null);
+  if (!all.length){ g.fillStyle=css('--mut'); g.font='12px system-ui'; g.textAlign='center'; g.fillText('No data yet', w/2, h/2); return; }
+  if (yMax==null) yMax = nice(Math.max(...all)*1.1);
+  if (yMin==null) yMin = Math.min(...all) - 2;
+  const X = i => P.l + pw*(i+.5)/24, Y = v => P.t + ph*(1-(Math.max(yMin,Math.min(v,yMax))-yMin)/(yMax-yMin));
+  if (band){ g.fillStyle=css('--pk'); g.fillRect(P.l+pw*band[0]/24, P.t, pw*(band[1]-band[0])/24, ph); }
+  g.font='10.5px system-ui'; g.fillStyle=css('--mut'); g.strokeStyle=css('--line'); g.lineWidth=1;
+  for (let i=0;i<=4;i++){ const v=yMin+(yMax-yMin)*i/4, y=Y(v); g.beginPath(); g.moveTo(P.l,y); g.lineTo(w-P.r,y); g.stroke(); g.textAlign='right'; g.fillText(fmt(v), P.l-5, y+3.5); }
+  g.textAlign='center'; for (let i=0;i<24;i+=3) g.fillText(String(i).padStart(2,'0')+'h', X(i), h-5);
+  for (const s of series){
+    if (s.hi){ g.fillStyle=s.color; g.globalAlpha=.16; for (let i=0;i<24;i++) if (s.hi[i]!=null && s.data[i]!=null){ const y1=Y(s.hi[i]), y0=Y(s.data[i]); g.fillRect(X(i)-pw/56, y1, pw/28, y0-y1); } g.globalAlpha=1; }
+    if (s.bars){ g.fillStyle=s.color; s.data.forEach((v,i)=>{ if(v==null) return; const bw=pw/24*.36; g.fillRect(X(i)+s.off*bw-(s.off<0?0:0), Y(v), bw, Y(yMin)-Y(v)); }); continue; }
+    g.strokeStyle=s.color; g.lineWidth=s.width||2; g.beginPath(); let pen=false;
+    s.data.forEach((v,i)=>{ if(v==null){pen=false;return;} pen?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)); pen=true; }); g.stroke();
+    g.fillStyle=s.color; s.data.forEach((v,i)=>{ if(v!=null){ g.beginPath(); g.arc(X(i),Y(v),2.3,0,7); g.fill(); } });
+  }
+}
+function heatColor(v){ if (v==null) return css('--soft'); if (v>=1000) return '#991b1b'; if (v>=400) return '#f87171'; if (v>=150) return '#fdba74'; if (v>=50) return '#fde68a'; return '#bbf7d0'; }
+
+function render(){
+  const d = D, v = d.verdict;
+  $('vcard').className = 'card verdict ' + v.status;
+  $('vtag').textContent = {problem:'Likely cause', ok:'Looks fine', collecting:'Collecting data'}[v.status];
+  $('vtitle').textContent = v.title;
+  $('vsum').textContent = v.summary;
+  $('vcauses').innerHTML = (v.causes||[]).map((c,i) => `<div class="cause">${c.title===v.title?'<b>Why we think so</b>':'<b>'+(i?'Also: ':'')+esc(c.title)+'</b>'}<span>${esc(c.why)}</span></div>`).join('');
+  $('vnote').innerHTML = d.note ? `<div class="note">${esc(d.note)}</div>` : '';
+  $('vact').innerHTML = (v.actions||[]).length ? `<div style="margin-top:14px;font-weight:650">What to do</div><ol>${v.actions.map(a=>`<li>${esc(a)}</li>`).join('')}</ol>` : '';
+
+  const H = d.hours, band = d.peak;
+  hourChart($('cPing'), [
+    {data:H.map(h=>h.ping_med), hi:H.map(h=>h.ping_p95), color:css('--acc')},
+    {data:H.map(h=>h.router_med), color:css('--gw'), width:1.5},
+  ], {band, fmt:v=>Math.round(v), yMax:(()=>{const m=H.map(h=>h.ping_med).filter(x=>x!=null); return m.length?nice(Math.max(60,...m)*2.2):100;})()});
+  hourChart($('cSig'), [
+    {data:H.map(h=>h.lte_rsrq), color:css('--warn')},
+    {data:H.map(h=>h.lte_sinr), color:css('--bad')},
+    {data:H.map(h=>h.sinr), color:css('--ok')},
+  ], {band, yMin:null, yMax:(()=>{const a=H.flatMap(h=>[h.lte_rsrq,h.lte_sinr,h.sinr]).filter(x=>x!=null); return a.length?Math.max(...a)+3:30;})()});
+  hourChart($('cTraf'), [
+    {data:H.map(h=>h.traffic_dl==null?null:h.traffic_dl*8/1e6), color:css('--acc'), bars:true, off:-1},
+    {data:H.map(h=>h.traffic_ul==null?null:h.traffic_ul*8/1e6), color:css('--ok'), bars:true, off:0},
+  ], {band, fmt:v=>v.toFixed(v<10?1:0)});
+
+  const hm = d.heatmap.filter(r=>r.cells.some(c=>c!=null));
+  $('heat').innerHTML = hm.length ? `<div class="heat" style="grid-template-columns:62px repeat(24,1fr)">` +
+    `<div class="lbl"></div>` + Array.from({length:24},(_,i)=>`<div class="lbl" style="place-items:center">${i%3?'':String(i).padStart(2,'0')}</div>`).join('') +
+    hm.map(r => `<div class="lbl">${esc(r.day)}</div>` + r.cells.map((c,i)=>`<div title="${r.day} ${i}:00 — ${c==null?'no data':c>=9999?'down':Math.round(c)+' ms'}" style="background:${heatColor(c)}${i>=band[0]&&i<band[1]?';outline:1px solid rgba(220,38,38,.35)':''}">${c!=null&&c<9999&&c>=400?Math.round(c/100)/10+'k':''}</div>`).join('')).join('') + `</div>`
+    : '<div class="muted">No data yet.</div>';
+
+  const A = d.anchors||[];
+  $('ancCard').style.display = A.length ? '' : 'none';
+  $('ancs').innerHTML = A.map(c=>`<tr><td class="pk">B${esc(c.key)}${c.key==='20'?' <span class="muted">(800 MHz)</span>':''}</td><td>${c.minutes>=120?Math.round(c.minutes/60)+' h':c.minutes+' min'}</td><td class="pk">${c.ping_evening==null?'—':Math.round(c.ping_evening)+' ms'}</td><td>${c.p95_evening==null?'—':Math.round(c.p95_evening)+' ms'}</td><td>${c.ping_other==null?'—':Math.round(c.ping_other)+' ms'}</td><td>${c.lte_rsrq==null?'—':Math.round(c.lte_rsrq)} / ${c.lte_sinr==null?'—':Math.round(c.lte_sinr)} dB</td><td>${c.down_pct==null?'—':c.down_pct.toFixed(1)+'%'}</td></tr>`).join('');
+  const C = d.cells||[], ms = v => v==null?'—':Math.round(v)+' ms', db = v => v==null?'—':Math.round(v);
+  $('cellCard').style.display = C.length ? '' : 'none';
+  const hrs = m => m>=120 ? Math.round(m/60)+' h' : m+' min';
+  $('cells').innerHTML = C.map(c=>`<tr><td class="pk" style="font-family:var(--mono)">${esc(c.cell)}</td><td>${esc(c.pci||'—')}</td><td>${hrs(c.minutes)}</td><td class="pk">${ms(c.ping_evening)}</td><td>${ms(c.p95_evening)}</td><td>${ms(c.ping_other)}</td><td>${db(c.lte_rsrq)} / ${db(c.lte_sinr)} dB</td><td>${db(c.sinr)} dB</td><td>${c.down_pct==null?'—':c.down_pct.toFixed(1)+'%'}</td></tr>`).join('');
+  $('evSub').textContent = `Slow window ${band[0]}:00–${band[1]}:00 compared with your ${d.quiet_hours.length} quietest hours (${d.quiet_hours.map(h=>h+'h').join(', ')||'—'}).`;
+  $('ev').innerHTML = (d.evidence||[]).map(e=>`<tr><td>${esc(e.label)}</td><td class="pk">${esc(e.peak)}</td><td>${esc(e.quiet)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Not enough data yet.</td></tr>';
+}
+async function load(){
+  const [s,e] = $('win').value.split('-');
+  D = await (await fetch(`/api/analysis?days=${$('days').value}&start=${s}&end=${e}`)).json();
+  render();
+}
+$('win').onchange = load; $('days').onchange = load;
+addEventListener('resize', () => D && render());
+load(); setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>

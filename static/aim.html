@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Aiming mode · Celltamer</title>
+<style>
+:root{--bg:#0d1015;--card:#151a21;--line:#252c36;--tx:#e8ebf0;--mut:#8b94a3;--soft:#1b2129;
+  --ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#5b8cff;--mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+header a{color:var(--mut);text-decoration:none;font-size:14px}
+header h1{font-size:17px;margin:0}
+header .sp{flex:1}
+.btn{font:inherit;font-weight:650;font-size:14px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:10px 14px;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.on{border-color:var(--ok);color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.hero{text-align:center;position:relative;overflow:hidden}
+.score{font:800 96px/1 var(--mono);letter-spacing:-.04em;transition:color .3s}
+.qual{font-weight:700;font-size:18px;margin-top:4px}
+.best{color:var(--mut);font-size:13px;margin-top:6px}
+.cellrow{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mut)}
+.cellrow b{color:var(--tx);font-family:var(--mono)}
+.flash{position:absolute;inset:0;background:var(--acc);color:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;font-weight:800;font-size:24px;animation:fl 3s forwards}
+.flash small{font-weight:500;font-size:14px;margin-top:6px}
+@keyframes fl{0%,70%{opacity:1}100%{opacity:0}}
+.metric{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:12px 0}
+.metric .n{font-size:13.5px}
+.metric .v{font:700 20px var(--mono);text-align:right}
+.metric .bar{grid-column:1/-1;height:10px;border-radius:9px;background:var(--soft);position:relative;overflow:hidden}
+.metric .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:9px;transition:width .4s,background .4s}
+.metric .bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--tx);opacity:.5}
+.metric .t{grid-column:1/-1;font-size:11.5px;color:var(--mut)}
+canvas{width:100%;height:90px;display:block}
+.mark{display:flex;gap:8px}
+.mark input{flex:1;min-width:0;font:inherit;background:var(--soft);color:var(--tx);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:10px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:550;font-size:12px}
+tr.top td{color:var(--ok);font-weight:700}
+.muted{color:var(--mut);font-size:13px}
+.verdict{border-radius:12px;padding:12px 14px;margin-top:10px}
+.verdict.better{background:#10291b;border:1px solid var(--ok)} .verdict.worse{background:#311516;border:1px solid var(--bad)}
+.verdict.same,.verdict.failed{background:var(--soft);border:1px solid var(--line)}
+.verdict b{font-size:17px;display:block;margin-bottom:4px}
+.verdict ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--mut)}
+.hist{font-size:12.5px;color:var(--mut);display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.err{background:#311516;color:#fca5a5;border-radius:11px;padding:10px 12px;margin-bottom:12px;display:none}
+ol{padding-left:18px;margin:6px 0 0}li{margin:4px 0}
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="/">← Back</a><h1>Aiming mode</h1><div class="sp"></div>
+    <button class="btn" id="bSound">🔈 Sound off</button>
+  </header>
+  <div class="err" id="err"></div>
+
+  <div class="card hero">
+    <div class="score" id="score">--</div>
+    <div class="qual" id="qual">Waiting for the router…</div>
+    <div class="best" id="best"></div>
+    <div class="cellrow"><span>Anchor <b id="anchor" style="font-size:15px">—</b></span><span>Cell <b id="cell">—</b></span><span>PCI <b id="pci">—</b></span><span><b id="net">—</b></span><span>Ping <b id="ping">—</b></span></div>
+    <div class="flash" id="flash">NEW CELL<small id="flashTxt"></small></div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button class="btn" id="bRecon">↻ Reconnect data</button>
+    </div>
+    <div class="muted" id="reconMsg" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card" id="passiveAim" style="display:none;border-color:var(--warn)">👁 <b>Passive mode</b> — readings, marks and recording work, but Reconnect, Compare and Find B3 are off. Switch to <b>Active</b> in Settings on the computer running Celltamer.</div>
+  <div class="card" id="jobCard">
+    <b>Test this position</b>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn pri" id="bCompare">⇄ Reconnect &amp; compare</button>
+      <button class="btn" id="bFish">🎣 Find B3 anchor</button>
+      <button class="btn" id="bJobStop" style="display:none">Cancel</button>
+    </div>
+    <div class="muted" id="jobStage" style="margin-top:8px">Hold the unit still. <b>Compare</b> measures 20 s, reconnects, measures 30 s and tells you if it got better. <b>Find B3</b> reconnects up to 4 times until the anchor leaves B20.</div>
+    <div id="jobRes"></div>
+    <div id="jobHist" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card" id="recCard">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <b style="flex:1">⏺ Session recorder</b>
+      <button class="btn" data-min="30">Record 30 min</button><button class="btn" data-min="60">60 min</button>
+      <button class="btn" id="bStop" style="display:none">■ Stop</button>
+    </div>
+    <div class="muted" id="recStatus" style="margin-top:8px">Records the signal every 2 s on the laptop, even if your phone loses Wi-Fi on the roof. Review it afterwards.</div>
+    <div style="margin-top:8px;display:flex;gap:16px;flex-wrap:wrap"><a href="/aim/review" style="color:var(--acc)">Review recorded sessions →</a><a href="/api/export/bundle" style="color:var(--acc)">⬇ Export all data (for the laptop)</a></div>
+  </div>
+
+  <div class="card">
+    <div id="metrics"></div>
+    <canvas id="spark"></canvas>
+    <div class="muted" style="margin-top:4px">Score over the last 2 minutes</div>
+  </div>
+
+  <div class="card">
+    <div class="mark"><input id="mname" placeholder="Position name, e.g. 'north +15°'" maxlength="60"><button class="btn pri" id="bMark">📍 Mark</button></div>
+    <div class="muted" style="margin-top:6px">Hold still ~15 s at each position before marking — the mark averages the last 15 seconds.</div>
+    <table><thead><tr><th>Position</th><th>Score</th><th>Anchor</th><th>Cell</th><th>4G RSRQ / SINR</th><th>5G SINR</th></tr></thead><tbody id="marks"></tbody></table>
+    <div style="text-align:right;margin-top:8px"><button class="btn" id="bClear" style="padding:6px 10px;font-size:12.5px">Clear marks</button></div>
+  </div>
+
+  <div class="card">
+    <b>How to aim</b>
+    <ol class="muted">
+      <li>Mark the <b>current position</b> first, so you can always go back to it.</li>
+      <li>Turn the outdoor unit in small steps (~10–15°). Wait 15 s, watch the score, then mark it.</li>
+      <li>The 4G anchor numbers matter most for your drops: aim for <b>RSRQ above −12</b> and <b>SINR above 5</b>.</li>
+      <li><b>Anchor B20</b> (orange) = the crowded 800 MHz band. A green <b>ANCHOR B20 → B3</b> alert means you've moved off it, which is the main goal.</li>
+      <li>A <b>NEW CELL</b> alert means you're now on another sector or tower — that's exactly what we want to test.</li>
+      <li>Fix the unit at the best mark, then check <b>Evening analysis → By cell</b> after 1–2 evenings: the evening ping decides.</li>
+    </ol>
+  </div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const col = v => v==null ? 'var(--mut)' : v>=70 ? 'var(--ok)' : v>=45 ? 'var(--warn)' : 'var(--bad)';
+const LABEL = v => v==null ? '—' : v>=80 ? 'Excellent' : v>=65 ? 'Good' : v>=45 ? 'Fair' : v>=25 ? 'Poor' : 'Very poor';
+// metric: [key, name, min, max, target, help]
+const M = [
+  ['lte_rsrq','4G anchor quality (RSRQ)',-22,-5,-12,'dB · aim above −12'],
+  ['lte_sinr','4G anchor SINR',-8,25,5,'dB · aim above 5'],
+  ['sinr','5G SINR',-5,30,15,'dB · higher is better'],
+  ['lte_rsrp','4G anchor strength (RSRP)',-120,-60,-95,'dBm · above −95 is fine'],
+];
+let bestScore = null, lastCell = null, lastAnchor = null, sound = false, actx = null, R = [];
+
+function beep(score){
+  if (!sound || score==null) return;
+  try { actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = 250 + score*9; o.type = 'sine'; g.gain.value = .08;
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .12);
+  } catch(e){}
+}
+$('bRecon').onclick = async () => {
+  if (!confirm('Reconnect mobile data now? The internet drops for ~10–30 s (this page keeps working).')) return;
+  $('bRecon').disabled = true; $('reconMsg').textContent = 'Reconnecting… watch for NEW CELL / ANCHOR alerts in ~30 s';
+  try { const r = await (await fetch('/api/router/reconnect', {method:'POST'})).json(); $('reconMsg').textContent = r.ok ? '✓ Reconnected — give it 20–30 s to settle before judging.' : '✗ ' + r.msg; }
+  catch(e){ $('reconMsg').textContent = '✗ Could not reach Celltamer'; }
+  $('bRecon').disabled = false;
+};
+document.querySelectorAll('[data-min]').forEach(b => b.onclick = async () => {
+  const r = await (await fetch('/api/aim/session/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({minutes:+b.dataset.min})})).json();
+  if (!r.ok) alert(r.msg);
+});
+$('bStop').onclick = async () => { await fetch('/api/aim/session/stop', {method:'POST'}); };
+const ICON = {better:'✅', worse:'❌', same:'➖', failed:'⚠️'};
+const STAGE = {'measuring before':'Measuring before (hold still)', 'reconnecting':'Reconnecting mobile data…',
+  'waiting for the connection':'Waiting for the connection to come back…', 'measuring after':'Measuring after (hold still)'};
+let lastJobDone = null;
+function renderJob(j){
+  const running = j && !j.done;
+  $('bCompare').disabled = $('bFish').disabled = !!running || (window._passive === true); $('bJobStop').style.display = running ? '' : 'none';
+  if (running){
+    const st = STAGE[j.stage] || (j.stage||'').replace(/^checking/, 'Checking');
+    $('jobStage').innerHTML = `<b>${j.kind==='fish'?'🎣 Find B3 anchor':j.kind==='slowfix'?'🩺 Slow-line fix (automatic)':'⇄ Reconnect & compare'}</b> · ${esc(st)}${j.left!=null?` · ${j.left}s`:''}${j.kind==='fish'&&j.try?` · try ${j.try}/${j.max_tries}`:''}`;
+  }
+  if (j && j.done && j.result){
+    const r = j.result, b = j.before, a = j.after || (j.tries||[]).slice(-1)[0];
+    const fmt = s => s ? `anchor ${s.anchor?'B'+s.anchor:'?'} · cell ${esc(s.cell||'?')} · 4G ${s.lte_rsrq==null?'—':Math.round(s.lte_rsrq)}/${s.lte_sinr==null?'—':Math.round(s.lte_sinr)} · 5G ${s.sinr==null?'—':Math.round(s.sinr)} · score ${s.score==null?'—':Math.round(s.score)}` : '—';
+    $('jobRes').innerHTML = `<div class="verdict ${r.verdict}"><b>${ICON[r.verdict]||''} ${esc(r.headline)}</b>`+
+      `<div class="muted">Before: ${fmt(b)}<br>After: ${fmt(a)}</div>`+
+      `<ul>${(r.reasons||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    if (!running) $('jobStage').textContent = r.verdict==='better' ? 'Mark this position (📍) and keep it — then confirm in the evening.' : r.verdict==='worse' ? 'Turn back to the previous position, or try another step.' : 'Try the next step, or 🎣 Find B3 a few times.';
+    if (lastJobDone !== j.finished){ lastJobDone = j.finished; loadJobs(); if (sound) beep(r.verdict==='better'?100:r.verdict==='worse'?5:50); }
+  }
+}
+async function loadJobs(){
+  const d = await (await fetch('/api/aim/jobs')).json();
+  $('jobHist').innerHTML = (d.history||[]).slice(0,6).map(h => `<div class="hist"><span>${new Date(h.ts*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span><span>${h.kind==='fish'?'🎣':'⇄'}</span><span>${ICON[h.verdict]||''} ${esc((h.result.result||{}).headline||'')}</span></div>`).join('');
+}
+async function startJob(path, body){
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  const d = await r.json(); if (!d.ok) alert(d.msg || 'Not allowed'); else $('jobRes').innerHTML = '';
+}
+$('bCompare').onclick = () => startJob('/api/aim/compare');
+$('bFish').onclick = () => startJob('/api/aim/fish', {max: 4});
+$('bJobStop').onclick = () => fetch('/api/aim/job/stop', {method:'POST'});
+loadJobs();
+function renderSession(se){
+  const on = !!se;
+  document.querySelectorAll('[data-min]').forEach(b => b.style.display = on ? 'none' : '');
+  $('bStop').style.display = on ? '' : 'none';
+  $('recCard').style.borderColor = on ? 'var(--bad)' : '';
+  if (on){ const m = Math.floor(se.left/60), sec = Math.round(se.left%60);
+    $('recStatus').innerHTML = `<b style="color:var(--bad)">● Recording #${se.id}</b> · ${m}:${String(sec).padStart(2,'0')} left · ${se.ok} readings saved. Keep going even if this page freezes — the laptop keeps recording.`; }
+  else $('recStatus').textContent = 'Records the signal every 2 s on the laptop, even if your phone loses Wi-Fi on the roof. Review it afterwards.';
+}
+$('bSound').onclick = () => { sound = !sound; $('bSound').textContent = sound ? '🔊 Sound on' : '🔈 Sound off'; $('bSound').classList.toggle('on', sound); if (sound) beep(50); };
+
+function render(d){
+  R = d.readings || [];
+  const passive = (d.mode || 'passive') === 'passive';
+  $('passiveAim').style.display = passive ? '' : 'none';
+  $('bRecon').disabled = passive;
+  renderSession(d.session);
+  window._passive = passive;
+  renderJob(d.job);
+  if (d.busy) $('reconMsg').textContent = d.busy==='reboot' ? 'Router restarting…' : 'Reconnecting data…';
+  const last = R[R.length-1];
+  $('err').style.display = d.error || d.driver==='none' ? 'block' : 'none';
+  $('err').textContent = d.driver==='none' ? 'No router driver is set — choose TOZED / ZLT in Settings → Router.' : (d.error ? '⚠ ' + d.error : '');
+  $('ping').textContent = d.ping==null ? '—' : Math.round(d.ping)+' ms';
+  if (!last) return;
+  const sc = last.score;
+  $('score').textContent = sc ?? '--'; $('score').style.color = col(sc);
+  $('qual').textContent = LABEL(sc) + ' position'; $('qual').style.color = col(sc);
+  if (sc!=null && (bestScore==null || sc>bestScore)) bestScore = sc;
+  $('best').textContent = bestScore!=null ? `Best this session: ${bestScore}` : '';
+  $('cell').textContent = last.cell ?? '—'; $('pci').textContent = last.pci ?? '—';
+  $('net').textContent = [last.net, last.band ? 'B'+last.band : ''].filter(Boolean).join(' ') || '—';
+  const a = last.anchor_band;
+  $('anchor').textContent = a ? 'B'+a : '—';
+  $('anchor').style.color = a==='20' ? 'var(--warn)' : a ? 'var(--ok)' : '';
+  const flash = (title, txt, bg) => { const f = $('flash'); f.firstChild.nodeValue = title; f.style.background = bg; $('flashTxt').textContent = txt;
+    f.style.display = 'none'; void f.offsetWidth; f.style.display = 'flex'; if (sound) { beep(100); setTimeout(()=>beep(100),180); } };
+  if (lastAnchor && a && a !== lastAnchor) flash('ANCHOR B'+lastAnchor+' → B'+a, a==='20' ? 'back on the crowded 800 MHz band' : 'off B20 — test this one in the evening!', a==='20' ? 'var(--bad)' : 'var(--ok)');
+  else if (lastCell && last.cell && last.cell !== lastCell) flash('NEW CELL', `${lastCell} → ${last.cell}`, 'var(--acc)');
+  lastAnchor = a || lastAnchor;
+  lastCell = last.cell || lastCell;
+  $('metrics').innerHTML = M.map(([k,n,lo,hi,tg,help]) => {
+    const v = last[k]; if (v==null) return '';
+    const p = Math.max(0, Math.min(100, 100*(v-lo)/(hi-lo))), tp = 100*(tg-lo)/(hi-lo);
+    const c = v>=tg ? 'var(--ok)' : (v >= tg - (hi-lo)*.15 ? 'var(--warn)' : 'var(--bad)');
+    return `<div class="metric"><div class="n">${n}</div><div class="v" style="color:${c}">${Math.round(v)}</div><div class="bar"><i style="width:${p}%;background:${c}"></i><u style="left:${tp}%"></u></div><div class="t">${help}</div></div>`;
+  }).join('');
+  spark();
+  beep(sc);
+}
+function spark(){
+  const cv = $('spark'), dpr = devicePixelRatio||1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w*dpr; cv.height = h*dpr; const g = cv.getContext('2d'); g.scale(dpr,dpr);
+  const pts = R.filter(r=>r.ts >= Date.now()/1000 - 120);
+  const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); g.strokeStyle = cssv('--line'); for (const v of [25,50,75]) { const y = h - h*v/100; g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
+  if (pts.length < 2) return;
+  const t0 = Date.now()/1000 - 120, X = t => w*(t-t0)/120, Y = v => h - h*v/100;
+  g.lineWidth = 2.5; g.strokeStyle = cssv('--acc'); g.beginPath(); let pen=false;
+  pts.forEach(p => { if (p.score==null){pen=false;return;} pen ? g.lineTo(X(p.ts),Y(p.score)) : g.moveTo(X(p.ts),Y(p.score)); pen=true; });
+  g.stroke();
+  for (let i=1;i<pts.length;i++) if (pts[i].cell !== pts[i-1].cell){ g.fillStyle=cssv('--acc'); g.fillRect(X(pts[i].ts)-1,0,2,h); }
+}
+async function marks(){
+  const m = await (await fetch('/api/aim/marks')).json();
+  const best = m.reduce((a,b)=> (b.score??-1) > (a?.score??-1) ? b : a, null);
+  const db = v => v==null ? '—' : Math.round(v);
+  $('marks').innerHTML = m.map(x => `<tr class="${best && x.id===best.id ? 'top':''}"><td>${best && x.id===best.id ? '★ ':''}${esc(x.name)}</td><td>${db(x.score)}</td><td>${x.anchor?'B'+esc(x.anchor):'—'}</td><td style="font-family:var(--mono)">${esc(x.cell||'—')}</td><td>${db(x.lte_rsrq)} / ${db(x.lte_sinr)}</td><td>${db(x.sinr)}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">No marks yet — start by marking the current position.</td></tr>';
+}
+$('bMark').onclick = async () => {
+  const name = $('mname').value.trim() || `Position ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+  const r = await (await fetch('/api/aim/mark', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})})).json();
+  if (!r.ok) { alert(r.msg); return; }
+  $('mname').value = ''; marks();
+};
+$('bClear').onclick = async () => { if (!confirm('Delete all marked positions?')) return; await fetch('/api/aim/marks', {method:'DELETE'}); marks(); };
+async function poll(){ try { render(await (await fetch('/api/aim')).json()); } catch(e){ $('err').style.display='block'; $('err').textContent='Celltamer is not reachable.'; } }
+addEventListener('resize', spark);
+poll(); marks(); setInterval(poll, 2000);
+})();
+</script>
+</body>
+</html>

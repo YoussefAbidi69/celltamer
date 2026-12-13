@@ -1,0 +1,15 @@
+services:
+  celltamer:
+    build: .
+    image: celltamer:latest
+    container_name: celltamer
+    # Host networking: pings come from your real network and the real router (gateway) is detected.
+    # Docker's default bridge network would only see its own virtual gateway.
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      - TZ=Africa/Tunis
+      - CELLTAMER_HOST=0.0.0.0     # reachable from your phone on the Wi-Fi (router control stays PC-only)
+      - CELLTAMER_PORT=8765
+    volumes:
+      - ./data:/data              # config.json + celltamer.db live here

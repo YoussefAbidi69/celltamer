@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aiming sessions · Celltamer</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--line:#e6e8ec;--tx:#14171c;--mut:#6b7280;--soft:#f6f7f9;--ok:#16a34a;--okbg:#e8f7ee;--warn:#d97706;--warnbg:#fff4e0;--bad:#dc2626;--acc:#2563eb;--vi:#7c3aed;--mono:ui-monospace,Consolas,"SF Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1015;--card:#151a21;--line:#252c36;--tx:#e8ebf0;--mut:#8b94a3;--soft:#1b2129;--okbg:#10291b;--warnbg:#2e2310;--acc:#5b8cff;--vi:#a78bfa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+header a{color:var(--mut);text-decoration:none;font-size:13px} h1{font-size:18px;margin:0} .sp{flex:1}
+select{font:inherit;font-size:13px;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:14px}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:700px){.res{grid-template-columns:1fr}}
+.box{border-radius:11px;padding:11px 13px;background:var(--soft)}
+.box.best{background:var(--okbg)} .box.b3{background:var(--okbg)}
+.box .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.box .t{font-weight:700;font-size:16px;margin:2px 0}
+.box .d{font-size:13px;color:var(--mut)}
+canvas{width:100%;height:260px;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 7px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mut);font-weight:550}
+tr.top td{color:var(--ok);font-weight:650}
+.muted{color:var(--mut);font-size:12.5px}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-weight:700;font-size:11.5px}
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header><a href="/aim">← Aiming mode</a><h1>Aiming sessions</h1><div class="sp"></div><select id="sel"></select></header>
+  <div class="card" id="empty" style="display:none"><div class="muted">No recorded sessions yet. In Aiming mode, press <b>Record 30 min</b> before you start turning the outdoor unit.</div></div>
+  <div id="main" style="display:none">
+    <div class="card"><div class="res" id="res"></div></div>
+    <div class="card">
+      <h3>Timeline</h3>
+      <canvas id="cv"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--acc);height:3px"></i>Position score</span>
+        <span><i style="background:rgba(217,119,6,.18)"></i>Anchor B20</span>
+        <span><i style="background:rgba(22,163,74,.18)"></i>Anchor B3/B1 (off B20)</span>
+        <span><i style="background:repeating-linear-gradient(45deg,rgba(220,38,38,.35) 0 3px,transparent 3px 6px)"></i>No reading (reconnect / Wi-Fi)</span>
+        <span>│ <b style="color:var(--acc)">cell change</b></span><span>⚑ <b style="color:var(--ok)">your mark</b></span><span>↻ <b style="color:var(--vi)">reconnect</b></span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Segments (same cell + anchor band)</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>From</th><th>Duration</th><th>Cell</th><th>Anchor</th><th>Score</th><th>4G RSRQ / SINR</th><th>5G SINR</th><th>Your marks</th></tr></thead><tbody id="segs"></tbody></table></div>
+      <div class="muted" style="margin-top:8px">Short segments (under 10 s) are usually transitions while turning; judge on segments of 30 s or more.</div>
+    </div>
+    <div class="card"><h3>Events</h3><div id="evs" class="muted"></div></div>
+  </div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tm = ts => new Date(ts*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const dur = s => s < 60 ? s+'s' : Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';
+const r0 = v => v==null ? '—' : Math.round(v);
+const anc = a => a ? `<span class="tag" style="background:${a==='20'?'var(--warnbg)':'var(--okbg)'};color:${a==='20'?'var(--warn)':'var(--ok)'}">B${esc(a)}</span>` : '—';
+let R = null;
+
+function draw(){
+  const cv = $('cv'), dpr = devicePixelRatio||1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w*dpr; cv.height = h*dpr; const g = cv.getContext('2d'); g.scale(dpr,dpr);
+  const P = {l:34,r:8,t:22,b:20}, pw = w-P.l-P.r, ph = h-P.t-P.b;
+  const t0 = R.session.start, t1 = Math.max(R.session.end, t0+60);
+  const X = t => P.l + pw*(t-t0)/(t1-t0), Y = v => P.t + ph*(1-v/100);
+  // anchor background per segment
+  for (const s of R.segments){ g.fillStyle = s.anchor==='20' ? 'rgba(217,119,6,.16)' : s.anchor ? 'rgba(22,163,74,.16)' : 'transparent'; g.fillRect(X(s.start), P.t, Math.max(2, X(s.end+2)-X(s.start)), ph); }
+  // gaps
+  g.fillStyle = 'rgba(220,38,38,.28)';
+  for (const s of R.samples) if (!s.ok) g.fillRect(X(s.ts)-1, P.t, Math.max(3, pw*2/(t1-t0)), ph);
+  // grid
+  g.font = '10.5px system-ui'; g.fillStyle = css('--mut'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+  for (const v of [0,25,50,75,100]){ const y = Y(v); g.beginPath(); g.moveTo(P.l,y); g.lineTo(w-P.r,y); g.stroke(); g.textAlign='right'; g.fillText(v, P.l-5, y+3.5); }
+  g.textAlign = 'center'; const n = Math.max(2, Math.floor(pw/90));
+  for (let i=0;i<=n;i++){ const t = t0+(t1-t0)*i/n; g.fillText(new Date(t*1000).toLocaleTimeString([], (t1-t0) < 900 ? {hour:'2-digit',minute:'2-digit',second:'2-digit'} : {hour:'2-digit',minute:'2-digit'}), X(t), h-5); }
+  // cell changes
+  g.strokeStyle = css('--acc'); g.lineWidth = 1.5;
+  for (let i=1;i<R.segments.length;i++) if (R.segments[i].cell !== R.segments[i-1].cell){ const x = X(R.segments[i].start); g.beginPath(); g.moveTo(x,P.t); g.lineTo(x,P.t+ph); g.stroke(); }
+  // score line
+  g.strokeStyle = css('--acc'); g.lineWidth = 2.2; g.beginPath(); let pen = false;
+  for (const s of R.samples){ if (!s.ok || s.score==null){ pen=false; continue; } pen ? g.lineTo(X(s.ts),Y(s.score)) : g.moveTo(X(s.ts),Y(s.score)); pen = true; }
+  g.stroke();
+  // reconnect events
+  g.fillStyle = css('--vi'); g.font = '700 12px system-ui';
+  for (const e of R.events) if (/reconnect|restart/i.test(e.msg) && /sent|requested/i.test(e.msg)) g.fillText('↻', X(e.ts), 12);
+  // marks
+  g.fillStyle = css('--ok'); g.font = '700 13px system-ui';
+  for (const m of R.marks) if (m.ts >= t0 && m.ts <= t1+5) g.fillText('⚑', X(m.ts), P.t+12);
+}
+
+function render(){
+  const b = R.best, bo = R.best_off_b20;
+  const seg = (s, k, cls, tip) => s ? `<div class="box ${cls}"><div class="k">${k}</div><div class="t">Score ${r0(s.score)} · ${anc(s.anchor)} · cell ${esc(s.cell||'—')}</div><div class="d">${tm(s.start)}–${tm(s.end)} (${dur(s.seconds)}) · 4G RSRQ ${r0(s.lte_rsrq)} / SINR ${r0(s.lte_sinr)} · 5G SINR ${r0(s.sinr)}${s.marks.length ? '<br>Your mark: <b>'+s.marks.map(esc).join(', ')+'</b>' : '<br>No mark here — note what you did around '+tm(s.start)}${tip?'<br>'+tip:''}</div></div>` : '';
+  $('res').innerHTML =
+    (b ? seg(b, '★ Best position in this session', 'best', b.anchor==='20' ? 'Still on B20 — fine if nothing better exists; confirm in the evening.' : '🎉 And it\'s off B20 — test this position in the evening.') : '<div class="box"><div class="d">Not enough steady readings yet (need 10 s+ in one position).</div></div>') +
+    (bo && b && bo.start === b.start ? '' : bo ? seg(bo, 'Best moment OFF B20', 'b3', 'Worth an evening test — B20 is the band that jams at night.') :
+     `<div class="box"><div class="k">Off B20?</div><div class="t">Never left B20</div><div class="d">The box stayed anchored on B20 the whole session${R.cells.length>1?' even on other cells':''}. Try turning further toward a site without B20 — or ask your operator to move your anchor.</div></div>`) +
+    `<div class="box"><div class="k">Session</div><div class="d">${tm(R.session.start)} → ${tm(R.session.end)} · ${R.samples.filter(s=>s.ok).length} readings · ${R.gaps} gaps · cells: ${R.cells.map(esc).join(', ')||'—'} · anchors: ${R.anchors.map(a=>'B'+a).join(', ')||'—'}</div></div>`;
+  $('segs').innerHTML = R.segments.map(s => `<tr class="${b && s===b ? '' : ''}${R.best && s.start===R.best.start ? 'top':''}"><td>${tm(s.start)}</td><td>${dur(s.seconds)}</td><td style="font-family:var(--mono)">${esc(s.cell||'—')}</td><td>${anc(s.anchor)}</td><td><b>${r0(s.score)}</b></td><td>${r0(s.lte_rsrq)} / ${r0(s.lte_sinr)}</td><td>${r0(s.sinr)}</td><td>${s.marks.map(esc).join(', ')}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">No readings.</td></tr>';
+  $('evs').innerHTML = R.events.map(e => `${tm(e.ts)} — ${esc(e.msg)}`).join('<br>') || 'No events.';
+  draw();
+}
+async function load(id){ R = await (await fetch('/api/aim/session/'+id)).json(); render(); }
+(async () => {
+  const list = await (await fetch('/api/aim/sessions')).json();
+  if (!list.length){ $('empty').style.display = ''; return; }
+  $('main').style.display = '';
+  $('sel').innerHTML = list.map(s => `<option value="${s.id}">#${s.id} · ${new Date(s.start*1000).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} · ${s.samples} readings${s.end?'':' (recording)'}</option>`).join('');
+  const want = new URLSearchParams(location.search).get('id');
+  if (want) $('sel').value = want;
+  $('sel').onchange = () => load($('sel').value);
+  load($('sel').value);
+  setInterval(() => { if (R && !R.session.end_final) load($('sel').value); }, 10000);
+})();
+addEventListener('resize', () => R && draw());
+})();
+</script>
+</body>
+</html>

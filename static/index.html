@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celltamer</title>
+<style>
+:root{
+  --bg:#f4f5f7;--card:#fff;--line:#e6e8ec;--tx:#14171c;--mut:#6b7280;--soft:#f6f7f9;
+  --ok:#16a34a;--okbg:#e8f7ee;--warn:#d97706;--warnbg:#fff4e0;--bad:#dc2626;--badbg:#fdecec;
+  --acc:#2563eb;--gw:#9ca3af;--sh:0 1px 2px rgba(16,24,40,.05);
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0d1015;--card:#151a21;--line:#252c36;--tx:#e8ebf0;--mut:#8b94a3;--soft:#1b2129;
+  --okbg:#10291b;--warnbg:#2e2310;--badbg:#311516;--acc:#5b8cff;--gw:#6b7280;--sh:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:18px 20px 40px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+@media(max-width:700px){.hmeta{order:5;flex-basis:100%}}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+.logo i{width:22px;height:22px;border-radius:7px;background:var(--acc);display:grid;place-items:center}
+.logo i::after{content:"";width:10px;height:10px;border:2px solid #fff;border-radius:50%;border-top-color:transparent}
+.hmeta{color:var(--mut);font-size:12.5px}
+header .sp{flex:1}
+.btn{font:inherit;font-weight:600;font-size:13px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sh)}
+.card h3{margin:0 0 12px;font-size:13px;font-weight:650;display:flex;align-items:center;gap:8px}
+.card h3 .r{margin-left:auto;display:flex;gap:6px;font-weight:500}
+.grid{display:grid;gap:14px}
+.g-main{grid-template-columns:2fr 1fr;margin-top:14px}
+.g-two{grid-template-columns:1fr 1fr;margin-top:14px}
+@media(max-width:900px){.g-main,.g-two{grid-template-columns:1fr}}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:center}
+@media(max-width:900px){.hero{grid-template-columns:1fr}}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:99px;font-weight:650;font-size:12.5px;background:var(--soft)}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.s-ok{color:var(--ok);background:var(--okbg)} .s-warn{color:var(--warn);background:var(--warnbg)} .s-bad{color:var(--bad);background:var(--badbg)}
+.s-bad::before{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.headline{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:10px 0 4px}
+.detail{color:var(--mut);max-width:56ch}
+.since{margin-top:8px;font-size:12.5px;color:var(--mut)}
+/* path */
+.path{display:flex;align-items:center;gap:0}
+.node{flex:0 0 auto;text-align:center;width:86px}
+.node .ic{width:44px;height:44px;margin:0 auto 6px;border-radius:12px;display:grid;place-items:center;border:1.5px solid var(--line);background:var(--soft)}
+.node .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+.node b{display:block;font-size:12px}.node span{font-size:11px;color:var(--mut)}
+.node.ok .ic{border-color:var(--ok);color:var(--ok)} .node.bad .ic{border-color:var(--bad);color:var(--bad);background:var(--badbg)} .node.warn .ic{border-color:var(--warn);color:var(--warn)}
+.link{flex:1;min-width:20px;position:relative;height:2px;background:var(--line);margin-bottom:28px}
+.link.ok{background:var(--ok)} .link.bad{background:repeating-linear-gradient(90deg,var(--bad) 0 5px,transparent 5px 9px)} .link.warn{background:var(--warn)}
+.link em{position:absolute;left:50%;top:-20px;transform:translateX(-50%);font:600 11.5px var(--mono);font-style:normal;white-space:nowrap;color:var(--mut)}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:14px}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi small{display:block;color:var(--mut);font-size:11.5px;margin-bottom:4px}
+.kpi b{font:650 22px var(--mono);letter-spacing:-.02em}
+.kpi b u{text-decoration:none;font-size:12px;color:var(--mut);font-weight:500;margin-left:3px}
+.kpi span{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* tabs, charts */
+.tabs{display:inline-flex;background:var(--soft);border-radius:8px;padding:2px}
+.tabs button{font:inherit;font-size:12px;border:0;background:none;color:var(--mut);padding:4px 9px;border-radius:6px;cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+canvas{width:100%;display:block}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+/* recovery */
+.rec-state{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--soft);margin-bottom:12px;font-size:13px}
+.meter{flex:1;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--warn);transition:width .3s}
+.switch{position:relative;width:38px;height:22px;flex:0 0 auto}.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--line);cursor:pointer;transition:.2s}
+.switch span::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+span{background:var(--acc)}.switch input:checked+span::after{left:19px}
+.rows{display:grid;gap:8px;font-size:13px}
+.rows label{display:flex;align-items:center;gap:8px}
+.rows label input[type=number]{width:64px}
+.rows label .grow{flex:1;color:var(--mut)}
+input,select{font:inherit;font-size:13px;background:var(--soft);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mut);font-weight:550;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.scroll{max-height:290px;overflow:auto}
+.tag{display:inline-block;font-size:10.5px;font-weight:650;padding:2px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:.03em;background:var(--soft);color:var(--mut)}
+.tag.warning{background:var(--warnbg);color:var(--warn)}.tag.error{background:var(--badbg);color:var(--bad)}.tag.action{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.mono{font-family:var(--mono)}
+.muted{color:var(--mut)}
+.sigrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.sigrow div{background:var(--soft);border-radius:9px;padding:8px 10px}
+.sigrow small{display:block;font-size:11px;color:var(--mut)}.sigrow b{font:600 15px var(--mono)}
+.q{font-size:10.5px;font-weight:650;margin-left:4px}
+.grade{display:inline-grid;place-items:center;min-width:26px;height:22px;border-radius:6px;font-weight:700;font-size:12px;padding:0 5px}
+.empty{color:var(--mut);font-size:12.5px;padding:14px 0;text-align:center}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;transition:.25s;z-index:20;opacity:0;pointer-events:none}
+.toast.on{transform:translateX(-50%) translateY(0);opacity:1}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--tx);padding:0;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dlg-h{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:650;display:flex}
+.dlg-b{padding:14px 18px;max-height:65vh;overflow:auto;display:grid;gap:14px}
+.dlg-b fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px;margin:0}
+.dlg-b legend{font-size:12px;font-weight:650;padding:0 4px;color:var(--mut)}
+.dlg-b label{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;font-size:13px}
+.dlg-b .hint{font-size:11.5px;color:var(--mut);margin:0}
+.dlg-f{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+input:disabled{opacity:.5;cursor:not-allowed}
+.switch input:disabled+span{opacity:.4;filter:grayscale(1);cursor:not-allowed}
+.modepill{cursor:pointer;border:0;font:inherit;font-weight:700;font-size:12px;padding:5px 11px;border-radius:99px}
+.modepill.passive{background:var(--soft);color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+.modepill.active{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modes button{font:inherit;text-align:left;border:2px solid var(--line);background:var(--soft);color:var(--tx);border-radius:12px;padding:12px 14px;cursor:pointer}
+.modes button b{display:block;font-size:15px;margin-bottom:3px}
+.modes button span{font-size:12px;color:var(--mut);line-height:1.35;display:block}
+.modes button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.passivebox{font-size:12.5px;padding:10px 12px;border-radius:10px;background:var(--soft);margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.offline{display:none;background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="offline" id="offline">Can't reach the Celltamer service on this PC. Is it still running?</div>
+  <header>
+    <div class="logo"><i></i>Celltamer</div>
+    <button class="modepill passive" id="modePill" title="Change in Settings">👁 Passive</button>
+    <div class="hmeta" id="hmeta">—</div>
+    <div class="sp"></div>
+    <button class="btn" id="bCheck">Check now</button>
+    <a class="btn" href="/towers">Tower map</a>
+    <a class="btn" href="/aim">Aiming mode</a>
+    <a class="btn" href="/analysis">Evening analysis</a>
+    <a class="btn" href="/report" target="_blank">ISP report</a>
+    <button class="btn" id="bSettings">Settings</button>
+  </header>
+
+  <!-- HERO -->
+  <div class="card hero">
+    <div>
+      <span class="pill" id="pill">Starting</span>
+      <div class="headline" id="headline">Starting…</div>
+      <div class="detail" id="detail"></div>
+      <div class="since" id="since"></div>
+    </div>
+    <div class="path" id="path"></div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="card kpi"><small>Ping (1 min median)</small><b id="kPing">—</b><span id="kPingS">to internet</span></div>
+    <div class="card kpi"><small>Jitter (5 min)</small><b id="kJit">—</b><span>variation between checks</span></div>
+    <div class="card kpi"><small>Packet loss (5 min)</small><b id="kLoss">—</b><span id="kLossS">&nbsp;</span></div>
+    <div class="card kpi"><small>Uptime today</small><b id="kUp">—</b><span id="kUpS">&nbsp;</span></div>
+    <div class="card kpi"><small>Signal</small><b id="kSig">—</b><span id="kSigS">&nbsp;</span></div>
+    <div class="card kpi"><small>Last speed test</small><b id="kSpd">—</b><span id="kSpdS">&nbsp;</span></div>
+  </div>
+
+  <!-- LATENCY + RECOVERY -->
+  <div class="grid g-main">
+    <div class="card">
+      <h3>Latency
+        <span class="r"><span class="tabs" id="rangeTabs">
+          <button data-m="15">15m</button><button data-m="60" class="on">1h</button><button data-m="360">6h</button><button data-m="1440">24h</button><button data-m="10080">7d</button>
+        </span></span>
+      </h3>
+      <canvas id="cLat" style="height:250px"></canvas>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Internet (avg)</span><span><i style="background:var(--acc);opacity:.3"></i>Peak</span><span><i style="background:var(--gw)"></i>Router</span><span><i style="background:var(--bad);opacity:.35;height:8px"></i>Down</span><span><i style="background:var(--warn);height:8px;opacity:.5"></i>Packet loss</span></div>
+    </div>
+
+    <div class="card">
+      <div class="passivebox" id="passiveBox" style="display:none"><span style="flex:1">👁 <b>Passive mode</b> — Celltamer only observes. Nothing below runs, and the router is never changed.</span><button class="btn pri" id="bGoActive" style="padding:6px 10px">Switch to Active</button></div>
+      <h3>Automatic recovery
+        <span class="r"><label class="switch"><input type="checkbox" id="recOn"><span></span></label></span>
+      </h3>
+      <div class="rec-state"><span id="recText">Watching</span><div class="meter"><i id="recMeter" style="width:0"></i></div><span class="mono muted" id="recCount">0/4</span></div>
+      <div class="rows">
+        <label>Act after <input type="number" min="2" max="60" id="recFails"> <span class="grow">failed checks in a row</span></label>
+        <label>Wait <input type="number" min="30" max="900" id="recCool"> <span class="grow">s for the link to come back</span></label>
+        <label>Restart router after <input type="number" min="0" max="10" id="recRb"> <span class="grow">reconnects didn't help</span></label>
+        <label>Max <input type="number" min="0" max="10" id="recMax"> <span class="grow">router restarts per hour</span></label>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:10px" id="recLast">Only acts when the router answers but the internet doesn't — never because of your Wi-Fi.</div>
+      <div id="slowLine" style="font-size:12.5px;margin-top:10px;padding:8px 10px;border-radius:9px;background:var(--soft)"></div>
+      <div id="guardLine" style="font-size:12.5px;margin-top:10px;padding:8px 10px;border-radius:9px;background:var(--soft)"></div>
+      <div class="actions">
+        <button class="btn" id="bReconnect">↻ Reconnect data</button>
+        <button class="btn danger" id="bReboot">⏻ Restart router</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIGNAL + SPEED -->
+  <div class="grid g-two">
+    <div class="card">
+      <h3>Router &amp; signal <span class="r muted" id="rName" style="font-size:12px"></span></h3>
+      <div class="sigrow">
+        <div><small>Network</small><b id="sNet">—</b></div>
+        <div><small>RSRP</small><b id="sRsrp">—</b></div>
+        <div><small>SINR</small><b id="sSinr">—</b></div>
+        <div><small>Live traffic</small><b id="sRate">—</b></div>
+      </div>
+      <canvas id="cSig" style="height:140px"></canvas>
+      <div class="legend"><span><i style="background:var(--acc)"></i>SINR (dB) — higher is better</span><span><i style="background:var(--warn)"></i>RSRP (dBm)</span></div>
+      <div class="muted" id="rErr" style="font-size:12px;margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <h3>Speed tests <span class="r"><button class="btn" id="bSpeed" style="padding:5px 10px">Run now</button></span></h3>
+      <canvas id="cSpd" style="height:120px"></canvas>
+      <div class="legend"><span><i style="background:var(--acc)"></i>Download</span><span><i style="background:var(--ok)"></i>Upload</span></div>
+      <div class="scroll" style="max-height:170px;margin-top:8px"><table><thead><tr><th>Time</th><th>Down</th><th>Up</th><th>Ping idle → loaded</th><th title="How much ping rises when the line is busy">Lag grade</th></tr></thead><tbody id="tSpd"></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- OUTAGES + LOG -->
+  <div class="grid g-two">
+    <div class="card">
+      <h3>Outages <span class="r"><span class="tabs" id="outTabs"><button data-d="1">24h</button><button data-d="7" class="on">7d</button><button data-d="30">30d</button></span></span></h3>
+      <div class="muted" id="outSum" style="font-size:12.5px;margin-bottom:8px"></div>
+      <div class="scroll"><table><thead><tr><th>Started</th><th>Duration</th><th>Cause</th><th>Resolved by</th></tr></thead><tbody id="tOut"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Activity log <span class="r"><select id="logLevel"><option value="">All</option><option value="warning">Warnings</option><option value="error">Errors</option><option value="action">Actions</option></select><a class="btn" style="padding:5px 10px" href="/api/export.csv?days=7">Export CSV</a></span></h3>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Level</th><th>Event</th></tr></thead><tbody id="tLog"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg-h">Settings</div>
+  <form class="dlg-b" id="fSet" method="dialog">
+    <fieldset><legend>Mode</legend>
+      <div class="modes">
+        <button type="button" data-mode="passive"><b>👁 Passive</b><span>Observe only: ping, loss, signal, anchor band, analysis, reports. Never touches the router.</span></button>
+        <button type="button" data-mode="active"><b>⚡ Active</b><span>Also acts: auto-recovery (reconnect / restart), slow-line fixes, Prefer B3, and the action buttons.</span></button>
+      </div>
+      <input type="hidden" name="mode">
+    </fieldset>
+    <fieldset><legend>Monitoring</legend>
+      <label>Check every (s) <input type="number" name="interval" min="2" max="120"></label>
+      <label>Ping targets <input name="targets" placeholder="1.1.1.1, 8.8.8.8"></label>
+      <label>Slow above (ms) <input type="number" name="slow_ms"></label>
+      <label>Very slow above (ms) <input type="number" name="bad_ms"></label>
+    </fieldset>
+    <fieldset><legend>Router</legend>
+      <label>Phones may reconnect data <select name="allow_lan_reconnect"><option value="0">No (laptop only)</option><option value="1">Yes — for Aiming mode on the roof</option></select></label>
+      <label>Driver <select name="driver"><option value="tozed">TOZED / ZLT (Ooredoo X16 + W51, Orange MAXBOX 5G W304VA, X17, X20…)</option><option value="huawei">Huawei HiLink (B311, B535, H122…)</option><option value="none">None — monitor only</option></select></label>
+      <label>Router IP <input name="ip" placeholder="auto"></label>
+      <label>Username <input name="username" autocomplete="off"></label>
+      <label>Password <input name="password" type="password" autocomplete="new-password" placeholder="(unchanged)"></label>
+      <p class="hint">Same login as the box's admin page (often printed on the label under the box). Stored only in config.json on this PC.</p>
+    </fieldset>
+    <fieldset><legend>Slow-line recovery</legend>
+      <label>Fix a very slow line <select name="sr_enabled"><option value="1">On — reconnect automatically</option><option value="0">Off</option></select></label>
+      <label>When ping is above (ms) <input type="number" name="sr_ping" min="150" max="3000"></label>
+      <label>or packet loss above (%) <input type="number" name="sr_loss" min="2" max="50"></label>
+      <label>for (minutes) <input type="number" name="sr_min" min="1" max="15"></label>
+      <label>If a reconnect didn't help <select name="sr_esc"><option value="1">Restart the router next time</option><option value="0">Only reconnect</option></select></label>
+      <p class="hint">Only when the router itself answers fast (so it's not your Wi-Fi). Max 3 per hour, 10 min apart. Each fix is checked and logged — the ISP report lists them as proof.</p>
+    </fieldset>
+    <fieldset><legend>Prefer B3 anchor (keep off crowded B20)</legend>
+      <label>Anchor guard <select name="ag_enabled"><option value="1">On</option><option value="0">Off</option></select></label>
+      <label>Evening check at <input name="ag_pre" type="time"></label>
+      <label>After auto-recovery <select name="ag_rec"><option value="1">Try to get B3 back</option><option value="0">Don't</option></select></label>
+      <label>During the evening <select name="ag_eve"><option value="1">If back on B20 for 5+ min, try again</option><option value="0">Don't</option></select></label>
+      <label>Reconnects per try <input type="number" name="ag_tries" min="1" max="8"></label>
+      <label>Max tries per hour / day <span style="display:flex;gap:6px"><input type="number" name="ag_hour" min="1" max="6" style="width:70px"><input type="number" name="ag_day" min="1" max="24" style="width:70px"></span></label>
+      <p class="hint">Each reconnect cuts the internet ~20–30 s. The network picks your anchor at every connection, so a few reconnects usually land on B3. Never runs during an outage, a speed test or an aiming session.</p>
+    </fieldset>
+    <fieldset><legend>Speed tests</legend>
+      <label>Scheduled <select name="st_enabled"><option value="1">On</option><option value="0">Off</option></select></label>
+      <label>Every (minutes) <input type="number" name="every_min" min="15"></label>
+      <label>Seconds per direction <input type="number" name="seconds" min="4" max="20"></label>
+      <p class="hint">Each test uses roughly (download + upload Mbps) × seconds ÷ 8 MB of data — about 15 MB at your current speeds.</p>
+    </fieldset>
+    <fieldset><legend>Tower map (OpenCelliD)</legend>
+      <label>OpenCelliD token <input name="ocid_token" type="password" autocomplete="off" placeholder="(not set)"></label>
+      <label>Search radius (km) <input type="number" name="radius_km" min="1" max="15"></label>
+      <p class="hint">Free token: create an account at opencellid.org, then copy your access token here. Set your home position on the Tower map page.</p>
+    </fieldset>
+    <fieldset><legend>Data from the phone (Celltamer on Android)</legend>
+      <label>Phone address <input id="phoneUrl" placeholder="http://192.168.0.123:8765"></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="bPull">⬇ Pull from phone</button>
+        <label class="btn" style="display:inline-flex;grid-template-columns:none">📄 Import file<input type="file" id="impFile" accept=".json,application/json" style="display:none"></label></div>
+      <p class="hint">Copies everything the phone measured (evenings, aiming sessions, comparisons) into this Celltamer. Already-imported data is skipped.</p>
+    </fieldset>
+    <fieldset><legend>Phone alerts (ntfy)</legend>
+      <label>Topic <input name="ntfy_topic" placeholder="e.g. youssef-home-net-7k2x"></label>
+      <label>Server <input name="ntfy_server"></label>
+      <label>Outage alerts <select name="on_outage"><option value="1">On</option><option value="0">Off</option></select></label>
+      <label>Alert if outage ≥ (s) <input type="number" name="min_outage_s"></label>
+      <label>High-latency alert <select name="on_slow"><option value="1">On</option><option value="0">Off</option></select></label>
+      <p class="hint">Install the free <b>ntfy</b> app, subscribe to the same topic name (make it hard to guess). Alerts that can't be sent during an outage are delivered when it ends.</p>
+      <div><button type="button" class="btn" id="bTestAlert">Send test alert</button></div>
+    </fieldset>
+  </form>
+  <div class="dlg-f"><button class="btn" id="bCancel">Cancel</button><button class="btn pri" id="bSave">Save</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const api = async (p, o) => { const r = await fetch(p, o); if (!r.ok) throw new Error(r.status); return r.json(); };
+const post = (p, b) => api(p, {method:'POST', headers:{'Content-Type':'application/json'}, body: b ? JSON.stringify(b) : undefined});
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ms = v => v == null ? '—' : Math.round(v);
+const tm = ts => new Date(ts*1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const dtm = ts => { const d = new Date(ts*1000), t = new Date(); return (d.toDateString()===t.toDateString() ? '' : d.toLocaleDateString([], {day:'2-digit', month:'short'})+' ') + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); };
+const dur = s => { s = Math.round(s); return s < 60 ? s+'s' : s < 3600 ? Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s' : Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m'; };
+const ago = s => s < 5 ? 'just now' : s < 60 ? Math.round(s)+'s ago' : dur(s)+' ago';
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2600); }
+
+const CLS = {planned:'s-warn', ok:'s-ok', slow:'s-warn', bad:'s-warn', wan:'s-bad', lan:'s-bad', dns:'s-bad', captive:'s-bad', starting:''};
+const PILL = {planned:'Reconnecting', ok:'Online', slow:'Slow', bad:'Very slow', wan:'ISP down', lan:'No router', dns:'DNS down', captive:'Redirected', starting:'Starting'};
+const CAUSE = {wan:'ISP link down', lan:'Router unreachable', dns:'DNS failure', captive:'Redirected / quota'};
+let S = null, cfg = null, range = 60, outDays = 7;
+
+const ICON = {
+  pc:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  router:'<svg viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M8 9a6 6 0 0 1 8 0M5.5 6.5a9.5 9.5 0 0 1 13 0"/></svg>',
+  net:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  dns:'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'
+};
+function lvl(v, slow, bad){ return v == null ? 'bad' : v >= bad ? 'bad' : v >= slow ? 'warn' : 'ok'; }
+
+function renderState(){
+  const s = S, st = s.status, th = cfg.thresholds, L = s.last || {};
+  $('pill').className = 'pill ' + (CLS[st]||''); $('pill').closest('.hero').dataset.st = CLS[st]||''; $('pill').textContent = PILL[st] || st;
+  $('headline').textContent = s.headline;
+  $('detail').innerHTML = esc(s.detail) + (s.ping_warning ? `<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--warnbg);color:var(--tx);font-size:13px">⚠️ ${esc(s.ping_warning)}</div>` : '');
+  $('since').textContent = s.outage ? `Down since ${tm(s.outage.since)} · ${dur(s.now - s.outage.since)}` : '';
+  const r = s.router;
+  $('hmeta').textContent = [r.name || 'Router', r.ip, r.operator, r.net, L.ts ? 'checked ' + ago(s.now - L.ts) : null].filter(Boolean).join(' · ');
+  document.title = (st==='ok' ? '' : '⚠ ') + (L.latency ? Math.round(L.latency)+' ms · ' : '') + 'Celltamer';
+
+  // path diagram
+  const gwL = st==='lan' ? 'bad' : L.gw == null ? 'warn' : lvl(L.gw, 20, 100);
+  const netL = ['wan','lan'].includes(st) ? 'bad' : lvl(L.latency, th.slow_ms, th.bad_ms);
+  const dnsL = L.dns == null ? 'bad' : lvl(L.dns, 150, 600);
+  const tg = Object.entries(L.targets || {}).map(([k,v]) => `${k} ${v==null?'✕':Math.round(v)+'ms'}`).join(' · ');
+  $('path').innerHTML =
+    node('pc','This PC','','ok') + link(st==='lan'?'bad':gwL, L.gw!=null ? ms(L.gw)+' ms' : (st==='lan'?'no reply':'')) +
+    node('router','Router', r.net || '', st==='lan'?'bad':'ok') + link(netL, L.latency!=null ? ms(L.latency)+' ms' : 'no reply') +
+    node('net','Internet', tg, netL) + link(dnsL, L.dns!=null ? ms(L.dns)+' ms' : 'fail') +
+    node('dns','DNS / Web', L.http_state==='captive' ? 'redirected' : (L.http!=null ? 'web '+ms(L.http)+' ms' : ''), L.http_state==='captive' ? 'bad' : dnsL);
+
+  const k = s.stats;
+  $('kPing').innerHTML = k.ping==null ? '—' : ms(k.ping)+'<u>ms</u>'; $('kPing').style.color = k.ping==null?'':css('--'+({ok:'tx',warn:'warn',bad:'bad'}[lvl(k.ping, th.slow_ms, th.bad_ms)]));
+  $('kPingS').textContent = k.gw!=null ? `router ${ms(k.gw)} ms` : 'to internet';
+  $('kJit').innerHTML = k.jitter==null ? '—' : ms(k.jitter)+'<u>ms</u>';
+  $('kLoss').innerHTML = k.loss==null ? '—' : k.loss.toFixed(1)+'<u>%</u>'; $('kLoss').style.color = k.loss>5?css('--bad'):k.loss>1?css('--warn'):'';
+  $('kLossS').textContent = cfg.targets.join(', ');
+  $('kUp').innerHTML = k.uptime_today==null ? '—' : k.uptime_today.toFixed(k.uptime_today>=99.95?0:2)+'<u>%</u>';
+  $('kUpS').textContent = s.alerts.configured ? (s.alerts.queued ? s.alerts.queued+' alert(s) waiting to send' : 'phone alerts on') : 'phone alerts off';
+
+  // signal
+  const sq = r.sinr==null ? '' : r.sinr>=20?'Excellent':r.sinr>=13?'Good':r.sinr>=0?'Fair':'Poor';
+  $('kSig').innerHTML = r.sinr==null ? (r.rsrp==null?'—':Math.round(r.rsrp)+'<u>dBm</u>') : Math.round(r.sinr)+'<u>dB</u>';
+  $('kSigS').textContent = r.sinr!=null ? `${sq} · ${r.net||''}${r.lte_sinr!=null ? ' · LTE anchor '+Math.round(r.lte_sinr)+' dB' : (r.band?' B'+r.band:'')}` : (r.driver==='none' ? 'no router driver' : r.error ? 'router not readable' : 'waiting…');
+  $('sNet').textContent = r.anchor_band ? `${r.net||''} · B${r.anchor_band}` : ([r.net, r.band ? 'B'+r.band : ''].filter(Boolean).join(' ') || '—');
+  $('sRsrp').innerHTML = r.rsrp==null ? '—' : Math.round(r.rsrp) + qual(r.rsrp, -80, -90, -100);
+  $('sSinr').innerHTML = r.sinr==null ? '—' : Math.round(r.sinr) + qual(r.sinr, 20, 13, 0);
+  $('sRate').textContent = r.dl_rate==null ? '—' : `↓${(r.dl_rate*8/1e6).toFixed(1)} ↑${(r.ul_rate*8/1e6).toFixed(1)}`;
+  $('rName').textContent = [r.name, r.firmware].filter(Boolean).join(' · ');
+  $('rErr').textContent = r.error ? '⚠ ' + r.error : r.lte_sinr!=null ? `${r.lte_bands&&r.lte_bands.length ? 'Carriers: '+r.lte_bands.map((b,i)=>(i?'':'anchor ')+'B'+b).join(' + ')+(r.nr_bands&&r.nr_bands.length?' · 5G n'+r.nr_bands.join('+n'):'')+(r.anchor_band==='20'?' (B20 = 800 MHz, usually the busiest band in the evening)':'')+' · ':''}LTE anchor: RSRP ${Math.round(r.lte_rsrp)} dBm · RSRQ ${Math.round(r.lte_rsrq)} dB · SINR ${Math.round(r.lte_sinr)} dB${r.lte_rsrq<=-15||r.lte_sinr<0?' — weak (5G NSA depends on it)':''}` : (r.driver==='none' ? 'Router driver is off — set it in Settings to see signal and enable recovery.' : '');
+
+  // speed
+  const sp = s.speed.last;
+  $('kSpd').innerHTML = s.speed.running ? '<span style="font-size:15px">running…</span>' : sp ? sp.down.toFixed(1)+'<u>Mbps</u>' : '—';
+  $('kSpdS').textContent = sp ? `↑ ${sp.up.toFixed(1)} Mbps · lag ${sp.grade} · ${ago(s.now - sp.ts)}` : (s.speed.next_at ? 'first test '+ (s.speed.next_at>s.now ? 'in '+dur(s.speed.next_at-s.now) : 'soon') : '');
+  $('bSpeed').disabled = s.speed.running; $('bSpeed').textContent = s.speed.running ? 'Running…' : 'Run now';
+
+  // recovery
+  const rc = s.recovery;
+  if (document.activeElement?.closest?.('.rows') == null) {
+    $('recOn').checked = rc.enabled; $('recFails').value = cfg.recovery.fail_checks; $('recCool').value = cfg.recovery.cooldown_s;
+    $('recRb').value = cfg.recovery.reboot_after_reconnects; $('recMax').value = cfg.recovery.max_reboots_per_hour;
+  }
+  $('recCount').textContent = `${Math.min(rc.fails, rc.fail_checks)}/${rc.fail_checks}`;
+  $('recMeter').style.width = Math.min(100, 100*rc.fails/rc.fail_checks)+'%';
+  $('recMeter').style.background = rc.fails >= rc.fail_checks ? css('--bad') : css('--warn');
+  $('recText').textContent = (s.mode||'passive')==='passive' ? 'Passive — observing only' : !r.can_control ? 'Monitor only' : rc.busy ? (rc.busy==='reboot'?'Restarting router…':'Reconnecting data…')
+    : !rc.enabled ? 'Off' : rc.cooldown_left > 0 ? `Waiting ${Math.ceil(rc.cooldown_left)}s for link` : rc.fails ? 'Counting failures' : 'Watching';
+  const la = rc.last_action;
+  if (la) $('recLast').innerHTML = `Last action: <b>${esc(la.label)}</b> ${la.auto?'(auto)':'(manual)'} at ${tm(la.ts)} — ${la.ok?'sent':'<span style="color:var(--bad)">failed: '+esc(la.error)+'</span>'}${rc.reboots_last_hour?` · ${rc.reboots_last_hour} restart(s) this hour`:''}`;
+  const passive = (s.mode || 'passive') === 'passive';
+  $('modePill').className = 'modepill ' + (passive ? 'passive' : 'active');
+  $('modePill').textContent = passive ? '👁 Passive' : '⚡ Active';
+  $('passiveBox').style.display = passive ? 'flex' : 'none';
+  ['recOn','recFails','recCool','recRb','recMax'].forEach(i => $(i).disabled = passive);
+  $('bReconnect').disabled = $('bReboot').disabled = passive || !r.can_control || !!rc.busy;
+  const g = s.guard || {};
+  $('guardLine').innerHTML = !g.enabled ? '🎯 Prefer B3 anchor: <b>off</b> (Settings)' :
+    `🎯 Prefer B3 anchor: <b>on</b> · now ${g.anchor ? (g.anchor===g.avoid ? '<b style="color:var(--warn)">B'+g.anchor+'</b>' : '<b style="color:var(--ok)">B'+g.anchor+' ✓</b>') : '—'}`+
+    ` · ${g.pre_done_today ? 'evening check done' : 'evening check at '+esc(g.pre_evening)} · ${g.runs_today}/${g.max_per_day} tries today`+
+    (g.last ? `<br><span class="muted">Last: ${tm(g.last.ts)} — ${esc(g.last.reason)}</span>` : '');
+  const sf = s.slow_fix || {}, sl = sf.last;
+  $('slowLine').innerHTML = !sf.enabled ? '🩺 Slow-line recovery: <b>off</b> (Settings)' :
+    `🩺 Slow-line recovery: <b>on</b> (ping over ${sf.ping_ms} ms for 3 min) · today ${sf.today} fix${sf.today===1?'':'es'}, <b>${sf.fixed}</b> worked`+
+    (sl ? `<br><span class="muted">Last: ${tm(sl.ts)} — ${sl.action==='restart'?'restart':'reconnect'}: ${sl.before_ping==null?'—':Math.round(sl.before_ping)} → ${sl.after_ping==null?'—':Math.round(sl.after_ping)} ms · ${esc(sl.result)}</span>` : '') +
+    (s.job && !s.job.done && s.job.kind==='slowfix' ? `<br><b style="color:var(--warn)">Fixing now: ${esc(s.job.stage)}${s.job.left!=null?' · '+s.job.left+'s':''}</b>` : '');
+}
+const node = (ic, t, sub, l) => `<div class="node ${l}"><div class="ic">${ICON[ic]}</div><b>${t}</b><span>${esc(sub)}</span></div>`;
+const link = (l, t) => `<div class="link ${l}"><em>${esc(t)}</em></div>`;
+function qual(v, a, b, c){ const [t,col] = v>=a?['Excellent','ok']:v>=b?['Good','ok']:v>=c?['Fair','warn']:['Poor','bad']; return `<span class="q" style="color:var(--${col})">${t}</span>`; }
+
+/* ---------- charts (no external libraries, works offline) ---------- */
+function setup(cv){ const d = devicePixelRatio||1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w*d; cv.height = h*d; const g = cv.getContext('2d'); g.scale(d,d); return [g,w,h]; }
+function axes(g, w, h, P, yMax, fmt, tMin, tMax, ticks=4){
+  g.font = '10.5px system-ui'; g.fillStyle = css('--mut'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+  for (let i=0;i<=ticks;i++){ const y = P.t + (h-P.t-P.b)*i/ticks; g.beginPath(); g.moveTo(P.l,y); g.lineTo(w-P.r,y); g.stroke(); g.textAlign='right'; g.fillText(fmt(yMax*(1-i/ticks)), P.l-6, y+3.5); }
+  if (tMin!=null){ g.textAlign='center'; const span = tMax-tMin, n = Math.max(2, Math.floor((w-P.l-P.r)/90));
+    for (let i=0;i<=n;i++){ const t = tMin+span*i/n, x = P.l+(w-P.l-P.r)*i/n, d = new Date(t*1000);
+      g.fillText(span>2*86400 ? d.toLocaleDateString([], {weekday:'short', day:'2-digit'}) : d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), x, h-4); } }
+}
+function niceMax(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1,2,2.5,5,10]) if (m*p >= v) return m*p; return 10*p; }
+function line(g, pts, X, Y, color, width, alpha=1){
+  g.strokeStyle = color; g.lineWidth = width; g.globalAlpha = alpha; g.lineJoin='round'; g.beginPath(); let pen=false;
+  for (const [t,v] of pts){ if (v==null){ pen=false; continue; } const x=X(t), y=Y(v); pen ? g.lineTo(x,y) : g.moveTo(x,y); pen=true; }
+  g.stroke(); g.globalAlpha = 1;
+}
+function drawLatency(H){
+  const cv = $('cLat'), [g,w,h] = setup(cv), P = {l:44,r:8,t:8,b:20}, pts = H.points, th = cfg.thresholds;
+  const vals = pts.flatMap(p => [p.latency, p.gw]).filter(v => v!=null).sort((a,b)=>a-b);
+  const p98 = vals.length ? vals[Math.floor(vals.length*0.98)] : 100;
+  const yMax = niceMax(Math.max(60, p98*1.15)), tMin = H.since, tMax = H.until;
+  const X = t => P.l + (w-P.l-P.r)*(t-tMin)/(tMax-tMin), Y = v => P.t + (h-P.t-P.b)*(1-Math.min(v,yMax)/yMax);
+  axes(g,w,h,P,yMax,v=>Math.round(v)+'',tMin,tMax);
+  const bw = Math.max(2, (w-P.l-P.r)*H.step/(tMax-tMin));
+  for (const p of pts){
+    if (p.down){ g.fillStyle = css('--bad'); g.globalAlpha=.18; g.fillRect(X(p.ts)-bw, P.t, bw+1, h-P.t-P.b); }
+    else if (p.loss>0){ g.fillStyle = css('--warn'); g.globalAlpha=.5; const hh = Math.max(3,(h-P.t-P.b)*0.18*p.loss/100); g.fillRect(X(p.ts)-bw, h-P.b-hh, bw+1, hh); }
+    g.globalAlpha = 1;
+  }
+  for (const [v,c] of [[th.slow_ms,'--warn'],[th.bad_ms,'--bad']]) if (v<yMax){ g.setLineDash([4,4]); g.strokeStyle=css(c); g.globalAlpha=.6; g.beginPath(); g.moveTo(P.l,Y(v)); g.lineTo(w-P.r,Y(v)); g.stroke(); g.setLineDash([]); g.globalAlpha=1; }
+  if (range > 15) line(g, pts.map(p=>[p.ts,p.peak]), X, Y, css('--acc'), 1, .3);
+  line(g, pts.map(p=>[p.ts,p.gw]), X, Y, css('--gw'), 1.3);
+  line(g, pts.map(p=>[p.ts,p.latency]), X, Y, css('--acc'), 2);
+  const off = pts.filter(p=>p.peak>yMax); g.fillStyle=css('--bad');
+  for (const p of off){ g.beginPath(); g.moveTo(X(p.ts),P.t+1); g.lineTo(X(p.ts)-4,P.t+7); g.lineTo(X(p.ts)+4,P.t+7); g.fill(); }
+  if (!pts.length){ g.fillStyle=css('--mut'); g.textAlign='center'; g.fillText('Collecting data…', w/2, h/2); }
+}
+function drawSignal(rows){
+  const cv = $('cSig'), [g,w,h] = setup(cv), P = {l:34,r:38,t:8,b:20};
+  if (!rows.length){ g.fillStyle=css('--mut'); g.font='12px system-ui'; g.textAlign='center'; g.fillText(S && S.router.driver!=='none' ? 'Signal history appears after the router is read' : 'No router driver', w/2, h/2); return; }
+  const tMin = rows[0].ts, tMax = Math.max(rows.at(-1).ts, tMin+60);
+  const X = t => P.l+(w-P.l-P.r)*(t-tMin)/(tMax-tMin);
+  const s = rows.map(r=>r.sinr).filter(v=>v!=null), smax = Math.max(30, ...s), smin = Math.min(0, ...s);
+  const Ys = v => P.t+(h-P.t-P.b)*(1-(v-smin)/(smax-smin)), Yr = v => P.t+(h-P.t-P.b)*(1-(v+130)/70);
+  g.font='10.5px system-ui'; g.fillStyle=css('--mut'); g.strokeStyle=css('--line');
+  for (let i=0;i<=3;i++){ const y=P.t+(h-P.t-P.b)*i/3; g.beginPath(); g.moveTo(P.l,y); g.lineTo(w-P.r,y); g.stroke();
+    g.textAlign='right'; g.fillText(Math.round(smax-(smax-smin)*i/3), P.l-5, y+3.5); g.textAlign='left'; g.fillText(Math.round(-60-70*i/3), w-P.r+5, y+3.5); }
+  axes(g,w,h,P,0,()=> '',tMin,tMax,0);
+  line(g, rows.map(r=>[r.ts,r.rsrp]), X, Yr, css('--warn'), 1.5);
+  line(g, rows.map(r=>[r.ts,r.sinr]), X, Ys, css('--acc'), 2);
+}
+function drawSpeed(rows){
+  const cv = $('cSpd'), [g,w,h] = setup(cv), P = {l:34,r:8,t:8,b:18}, ok = rows.filter(r=>!r.error).slice(0,24).reverse();
+  if (!ok.length){ g.fillStyle=css('--mut'); g.font='12px system-ui'; g.textAlign='center'; g.fillText('No speed tests yet', w/2, h/2); return; }
+  const yMax = niceMax(Math.max(5, ...ok.map(r=>Math.max(r.down,r.up)))*1.1);
+  axes(g,w,h,P,yMax,v=>Math.round(v)+'',null,null,3);
+  const slot = (w-P.l-P.r)/Math.max(ok.length, 8), bw = Math.min(14, slot/2.6);
+  ok.forEach((r,i)=>{ const x = P.l + slot*i + slot/2;
+    for (const [v,c,dx] of [[r.down,'--acc',-bw-1],[r.up,'--ok',1]]){ const y = P.t+(h-P.t-P.b)*(1-v/yMax); g.fillStyle=css(c); g.fillRect(x+dx, y, bw, h-P.b-y); }
+    if (i%Math.ceil(ok.length/6)===0){ g.fillStyle=css('--mut'); g.textAlign='center'; g.font='10px system-ui'; g.fillText(new Date(r.ts*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}), x, h-4); }
+  });
+}
+const GC = {'A+':'ok','A':'ok','B':'ok','C':'warn','D':'bad','F':'bad','?':'mut'};
+
+/* ---------- data loading ---------- */
+let H = null, SIG = [], SPD = [];
+async function loadState(){
+  try { const d = await api('/api/state'); S = d; cfg = d.config; $('offline').style.display='none'; renderState(); }
+  catch(e){ $('offline').style.display='block'; }
+}
+async function loadHistory(){ try { H = await api('/api/history?minutes='+range); drawLatency(H); } catch(e){} }
+async function loadSide(){
+  try {
+    const [sig, spd, outs, evs] = await Promise.all([api('/api/signal?minutes='+Math.max(range,360)), api('/api/speedtests?limit=30'), api('/api/outages?days='+outDays), api('/api/events?limit=200&level='+$('logLevel').value)]);
+    SIG = sig; SPD = spd; drawSignal(SIG); drawSpeed(SPD);
+    $('tSpd').innerHTML = spd.map(r => r.error ? `<tr><td>${dtm(r.ts)}</td><td colspan="4" class="muted">Failed: ${esc(r.error)}</td></tr>` :
+      `<tr><td>${dtm(r.ts)}</td><td class="mono">${r.down.toFixed(1)}</td><td class="mono">${r.up.toFixed(1)}</td><td class="mono">${ms(r.idle)} → ${ms(Math.max(r.loaded_down??0, r.loaded_up??0)||null)} ms</td><td><span class="grade" style="background:var(--${GC[r.grade]==='mut'?'soft':GC[r.grade]+'bg'});color:var(--${GC[r.grade]})">${r.grade}</span></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No tests yet</td></tr>';
+    const total = outs.reduce((a,o)=>a+((o.end||S.now)-o.start),0);
+    $('outSum').textContent = outs.length ? `${outs.length} outage${outs.length>1?'s':''} · ${dur(total)} total downtime · ${outs.filter(o=>/reconnect|restart/i.test(o.fixed_by||'')).length} fixed by Celltamer` : 'No outages in this period.';
+    $('tOut').innerHTML = outs.map(o => `<tr><td>${dtm(o.start)}</td><td class="mono">${o.end ? dur(o.end-o.start) : '<b style="color:var(--bad)">ongoing</b>'}</td><td>${CAUSE[o.cause]||esc(o.cause)}</td><td>${esc(o.fixed_by||'—')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nothing here 🎉</td></tr>';
+    $('tLog').innerHTML = evs.map(e => `<tr><td class="mono" style="white-space:nowrap">${dtm(e.ts)}</td><td><span class="tag ${e.level}">${e.level}</span></td><td>${esc(e.msg)}</td></tr>`).join('');
+  } catch(e){}
+}
+
+/* ---------- interactions ---------- */
+$('rangeTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; range = +b.dataset.m; [...$('rangeTabs').children].forEach(x=>x.classList.toggle('on', x===b)); loadHistory(); loadSide(); };
+$('outTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; outDays = +b.dataset.d; [...$('outTabs').children].forEach(x=>x.classList.toggle('on', x===b)); loadSide(); };
+$('logLevel').onchange = loadSide;
+$('bCheck').onclick = async () => { await post('/api/check'); toast('Checking…'); setTimeout(()=>{loadState(); loadHistory();}, 2500); };
+$('bSpeed').onclick = async () => { const r = await post('/api/speedtest'); toast(r.msg==='Started' ? 'Speed test started (~20 s)' : r.msg); loadState(); };
+$('bReconnect').onclick = async () => { if(!confirm('Turn mobile data off and on again? The internet will drop for ~10–30 s.')) return; toast('Reconnecting data…'); const r = await post('/api/router/reconnect'); toast(r.msg); loadState(); loadSide(); };
+$('bReboot').onclick = async () => { if(!confirm('Restart the router now? Everyone on the network will be offline for 1–3 minutes.')) return; const r = await post('/api/router/reboot'); toast(r.msg); loadState(); loadSide(); };
+async function saveRec(){
+  await post('/api/settings', {recovery:{enabled:$('recOn').checked, fail_checks:+$('recFails').value, cooldown_s:+$('recCool').value, reboot_after_reconnects:+$('recRb').value, max_reboots_per_hour:+$('recMax').value}});
+  toast('Recovery settings saved'); loadState();
+}
+$('recOn').onchange = saveRec; ['recFails','recCool','recRb','recMax'].forEach(i => $(i).onchange = saveRec);
+
+const F = $('fSet');
+function setMode(m){ F.elements.mode.value = m; F.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); }
+F.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('modePill').onclick = () => $('bSettings').click();
+$('bGoActive').onclick = async () => {
+  if (!confirm('Switch to Active mode? Celltamer will reconnect or restart the router by itself when the line fails or gets very slow, and try to keep you off B20.')) return;
+  try { await post('/api/settings', {mode: 'active'}); toast('Active mode on'); loadState(); } catch(e){ toast('Only allowed from the computer running Celltamer'); }
+};
+$('bSettings').onclick = () => {
+  const c = cfg, f = F.elements;
+  f.interval.value=c.interval; f.targets.value=c.targets.join(', '); f.slow_ms.value=c.thresholds.slow_ms; f.bad_ms.value=c.thresholds.bad_ms;
+  setMode(c.mode || 'passive');
+  f.allow_lan_reconnect.value = c.allow_lan_reconnect ? '1' : '0';
+  f.driver.value=c.router.driver; f.ip.value=c.router.ip; f.username.value=c.router.username; f.password.value='';
+  f.password.placeholder = c.router.has_password ? '(unchanged)' : '(not set)';
+  const sr = c.slow_recovery || {};
+  f.sr_enabled.value = sr.enabled ? '1':'0'; f.sr_ping.value = sr.ping_ms || 500; f.sr_loss.value = sr.loss_pct || 10;
+  f.sr_min.value = sr.minutes || 3; f.sr_esc.value = sr.escalate_restart ? '1':'0';
+  const ag = c.anchor_guard || {};
+  f.ag_enabled.value = ag.enabled ? '1':'0'; f.ag_pre.value = ag.pre_evening || '18:30'; f.ag_rec.value = ag.after_recovery ? '1':'0';
+  f.ag_eve.value = ag.evening_guard ? '1':'0'; f.ag_tries.value = ag.max_tries || 4; f.ag_hour.value = ag.max_per_hour || 2; f.ag_day.value = ag.max_per_day || 6;
+  f.st_enabled.value=+c.speedtest.enabled; f.every_min.value=c.speedtest.every_min; f.seconds.value=c.speedtest.seconds;
+  f.ocid_token.value=''; f.ocid_token.placeholder = c.towers.has_token ? '(saved)' : '(not set)'; f.radius_km.value=c.towers.radius_km;
+  f.ntfy_topic.value=c.alerts.ntfy_topic; f.ntfy_server.value=c.alerts.ntfy_server; f.on_outage.value=+c.alerts.on_outage; f.min_outage_s.value=c.alerts.min_outage_s; f.on_slow.value=+c.alerts.on_slow;
+  $('dlg').showModal();
+};
+$('bCancel').onclick = () => $('dlg').close();
+$('bSave').onclick = async () => {
+  const f = F.elements;
+  const body = {mode: f.mode.value || 'passive', allow_lan_reconnect: f.allow_lan_reconnect.value==='1', interval:+f.interval.value, targets:f.targets.value.split(/[,\s]+/).filter(Boolean),
+    thresholds:{slow_ms:+f.slow_ms.value, bad_ms:+f.bad_ms.value},
+    router:{driver:f.driver.value, ip:f.ip.value.trim()||'auto', username:f.username.value.trim(), password:f.password.value},
+    slow_recovery:{enabled:f.sr_enabled.value==='1', ping_ms:+f.sr_ping.value||500, loss_pct:+f.sr_loss.value||10,
+      minutes:+f.sr_min.value||3, escalate_restart:f.sr_esc.value==='1'},
+    anchor_guard:{enabled:f.ag_enabled.value==='1', pre_evening:f.ag_pre.value||'18:30', after_recovery:f.ag_rec.value==='1',
+      evening_guard:f.ag_eve.value==='1', max_tries:+f.ag_tries.value||4, max_per_hour:+f.ag_hour.value||2, max_per_day:+f.ag_day.value||6},
+    speedtest:{enabled:f.st_enabled.value==='1', every_min:+f.every_min.value, seconds:+f.seconds.value},
+    towers:{opencellid_token:f.ocid_token.value.trim(), radius_km:+f.radius_km.value||5},
+    alerts:{ntfy_topic:f.ntfy_topic.value.trim(), ntfy_server:f.ntfy_server.value.trim()||'https://ntfy.sh', on_outage:f.on_outage.value==='1', min_outage_s:+f.min_outage_s.value, on_slow:f.on_slow.value==='1'}};
+  try { await post('/api/settings', body); $('dlg').close(); toast('Settings saved'); loadState(); loadSide(); } catch(e){ toast('Could not save settings'); }
+};
+try { $('phoneUrl').value = localStorage.getItem('np_phone') || ''; } catch(e){}
+$('bPull').onclick = async () => {
+  const url = $('phoneUrl').value.trim(); if (!url) return toast('Enter the phone address first');
+  try { localStorage.setItem('np_phone', url); } catch(e){}
+  toast('Pulling data from the phone…');
+  const r = await post('/api/import/pull', {url}); toast(r.msg || (r.ok ? 'Done' : 'Failed')); loadState(); loadHistory(); loadSide();
+};
+$('impFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const r = await post('/api/import', JSON.parse(await f.text())); toast(r.msg); loadState(); loadHistory(); loadSide(); }
+  catch(err){ toast('That file is not a Celltamer export'); }
+  e.target.value = '';
+};
+$('bTestAlert').onclick = async () => { await $('bSave').onclick(); const r = await post('/api/alert/test'); toast(r.msg); };
+
+addEventListener('resize', () => { if (H) drawLatency(H); drawSignal(SIG); drawSpeed(SPD); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (H) drawLatency(H); drawSignal(SIG); drawSpeed(SPD); });
+
+(async () => {
+  await loadState(); loadHistory(); loadSide();
+  setInterval(loadState, 2000);
+  setInterval(loadHistory, 5000);
+  setInterval(loadSide, 15000);
+})();
+})();
+</script>
+</body>
+</html>

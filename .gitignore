@@ -1,0 +1,12 @@
+# your data and secrets stay on your devices
+data/
+config.json
+*.db
+*.db-*
+celltamer.log
+opencellid_*.csv.gz
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+dist/

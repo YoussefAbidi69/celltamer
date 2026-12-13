@@ -1,0 +1,143 @@
+/* Celltamer theme — shared by every page, loaded after each page's own <style>.
+   Palette: a rooftop-antenna night sky (dark) / cool paper (light). Colour always means signal quality:
+   green = healthy, amber = degraded, coral = fault, cyan = Celltamer itself (actions, selection). */
+
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/static/fonts/plex-sans-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-display:swap;src:url(/static/fonts/plex-sans-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/static/fonts/plex-sans-600.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:700;font-display:swap;src:url(/static/fonts/plex-sans-700.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-display:swap;src:url(/static/fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/static/fonts/plex-mono-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(/static/fonts/plex-mono-600.woff2) format("woff2")}
+
+:root{
+  color-scheme:light;
+  --bg:#EEF2F7;--card:#FFFFFF;--line:#D8E0EB;--tx:#0F1A2C;--mut:#5A6A81;--soft:#F2F5F9;--field:#F7F9FC;
+  --ok:#0E9A6A;--okbg:#E2F5EC;--warn:#B4761A;--warnbg:#FCF1DC;--bad:#D3412F;--badbg:#FCE8E4;
+  --acc:#0A7FAE;--on-acc:#FFFFFF;--gw:#94A3B8;--pk:rgba(211,65,47,.07);--vi:#6D4AD6;
+  --sans:"IBM Plex Sans",system-ui,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --sh:0 1px 0 rgba(15,26,44,.04);
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235A6A81' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#0F1A2C;--card:#16233A;--line:#24364F;--tx:#E6EEF8;--mut:#8D9DB5;--soft:#1B2B45;--field:#111D31;
+  --ok:#2FD39A;--okbg:rgba(47,211,154,.12);--warn:#F4B740;--warnbg:rgba(244,183,64,.12);--bad:#FF6B5E;--badbg:rgba(255,107,94,.13);
+  --acc:#3CC8E8;--on-acc:#062433;--gw:#5B6E8C;--pk:rgba(255,107,94,.08);--vi:#A78BFA;
+  --sh:none;
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238D9DB5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}}
+@media print{:root{color-scheme:light;--bg:#fff;--card:#fff;--line:#D8E0EB;--tx:#0F1A2C;--mut:#5A6A81;--soft:#F2F5F9}}
+
+/* ---------- base ---------- */
+body{font-family:var(--sans);font-feature-settings:"kern","liga";-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--tx)}
+h1,h2,h3{letter-spacing:-.012em}
+a{color:var(--acc)}
+.mono,code{font-family:var(--mono)}
+::selection{background:color-mix(in srgb,var(--acc) 30%,transparent)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh)}
+
+.btn{font-family:var(--sans);font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);transition:border-color .15s,background .15s}
+.btn:hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:color-mix(in srgb,var(--acc) 6%,var(--card))}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.btn.pri:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 88%,#fff);border-color:var(--acc)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* form fields: readable in dark mode, never wider than their box */
+input,select,textarea{font-family:var(--sans);font-size:13px;background:var(--field);color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:7px 10px;max-width:100%}
+input:hover:not(:disabled),select:hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+input[type=number],input[type=time]{font-family:var(--mono)}
+select{-webkit-appearance:none;appearance:none;padding-right:30px;background-image:var(--chev);background-repeat:no-repeat;background-position:right 11px center;background-size:11px 8px;cursor:pointer}
+select option{background:var(--card);color:var(--tx)}
+input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+
+table{font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:600;background:var(--card)}
+th,td{border-bottom-color:var(--line)}
+
+/* ---------- dashboard ---------- */
+.logo{font-weight:650;font-size:18px;letter-spacing:-.015em}
+.logo i{width:26px;height:26px;border-radius:8px;background:url(/static/logo.svg) center/cover no-repeat}
+.logo i::after{display:none}
+.hmeta{font-size:12.5px}
+
+/* status hero: antenna waves in the status colour — the one loud element */
+.hero{position:relative;overflow:hidden;--wave:var(--mut);padding:22px 22px 22px 26px}
+.hero[data-st="s-ok"]{--wave:var(--ok)} .hero[data-st="s-warn"]{--wave:var(--warn)} .hero[data-st="s-bad"]{--wave:var(--bad)}
+.hero::before{content:"";position:absolute;left:-260px;top:50%;width:620px;height:620px;transform:translateY(-50%);border-radius:50%;pointer-events:none;
+  background:repeating-radial-gradient(circle,transparent 0 38px,color-mix(in srgb,var(--wave) 20%,transparent) 38px 39.5px);
+  -webkit-mask-image:radial-gradient(circle,#000 18%,transparent 68%);mask-image:radial-gradient(circle,#000 18%,transparent 68%)}
+.hero::after{content:"";position:absolute;left:-60px;top:50%;width:120px;height:120px;margin-top:-60px;border-radius:50%;pointer-events:none;
+  border:2px solid var(--wave);opacity:0}
+.hero[data-st="s-bad"]::after{animation:wave 2.6s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes wave{0%{transform:scale(.6);opacity:.55}100%{transform:scale(5.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hero[data-st="s-bad"]::after{animation:none}}
+.hero>*{position:relative;z-index:1}
+.headline{font-size:28px;font-weight:650;letter-spacing:-.022em;line-height:1.15;margin:12px 0 6px}
+.detail{font-size:14.5px;line-height:1.5;max-width:58ch}
+
+/* status badge = signal bars: 4 lit when healthy, 2 when degraded, 1 when down */
+.pill{--dim:color-mix(in srgb,currentColor 24%,transparent);--b2:currentColor;--b3:currentColor;--b4:currentColor;gap:9px;padding:5px 12px 5px 10px}
+.pill::before{width:15px;height:12px;border-radius:0;animation:none;background:
+  linear-gradient(currentColor,currentColor) 0 100%/3px 4px no-repeat,
+  linear-gradient(var(--b2),var(--b2)) 4px 100%/3px 6.5px no-repeat,
+  linear-gradient(var(--b3),var(--b3)) 8px 100%/3px 9px no-repeat,
+  linear-gradient(var(--b4),var(--b4)) 12px 100%/3px 12px no-repeat}
+.pill.s-warn{--b3:var(--dim);--b4:var(--dim)}
+.pill.s-bad{--b2:var(--dim);--b3:var(--dim);--b4:var(--dim)}
+.pill:not(.s-ok):not(.s-warn):not(.s-bad){color:var(--mut)}
+
+/* path: this PC → router → internet → DNS */
+.node .ic{border-radius:13px;background:var(--field)}
+.node.ok .ic{box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 12%,transparent)}
+.node.bad .ic{box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 14%,transparent)}
+.link{height:2px;border-radius:2px}
+.link em{font-family:var(--mono);font-weight:500}
+
+/* readings: one instrument strip instead of six separate boxes */
+.kpis{gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.kpis .card.kpi{border:0;border-radius:0;box-shadow:none;background:var(--card);padding:14px 16px}
+.kpi small{font-size:12px}
+.kpi b{font-family:var(--mono);font-weight:600;font-size:24px;letter-spacing:-.03em}
+
+.tabs{background:var(--field);border:1px solid var(--line)}
+.tabs button.on{background:color-mix(in srgb,var(--acc) 16%,var(--card));color:var(--tx);box-shadow:none}
+.switch input:checked+span{background:var(--acc)}
+.switch span::after{background:#fff}
+.meter i{background:var(--warn)}
+.rec-state,.passivebox{background:var(--field);border:1px solid var(--line)}
+.sigrow div{background:var(--field);border:1px solid var(--line)}
+.sigrow b{font-family:var(--mono)}
+
+.modepill.passive{background:var(--field);color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+.modepill.active{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.modes button{background:var(--field);border:1.5px solid var(--line);border-radius:12px}
+.modes button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 16%,transparent)}
+
+/* settings dialog: fixed widths, labels above fields on narrow windows, no sideways scroll */
+dialog{width:min(640px,94vw);border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--tx);
+  box-shadow:0 24px 60px rgba(4,10,22,.45)}
+dialog::backdrop{background:rgba(6,12,24,.55);backdrop-filter:blur(2px)}
+.dlg-h{font-size:15px;padding:16px 20px}
+.dlg-b{padding:16px 20px;overflow-x:hidden;overflow-y:auto;max-height:70vh}
+.dlg-b fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--field) 55%,transparent);min-width:0}
+.dlg-b legend{font-size:12.5px;color:var(--tx);font-weight:600}
+.dlg-b label{grid-template-columns:minmax(120px,170px) minmax(0,1fr)}
+.dlg-b label>input:not([type=checkbox]):not([type=radio]),.dlg-b label>select,.dlg-b label>textarea{width:100%;min-width:0}
+.dlg-b .hint{line-height:1.45}
+@media (max-width:560px){.dlg-b label{grid-template-columns:1fr;gap:5px}}
+.dlg-f{padding:14px 20px}
+
+.toast{background:var(--tx);color:var(--bg);border-radius:10px;font-weight:500}
+.offline{border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+
+/* ---------- aiming / other pages ---------- */
+.err{background:var(--badbg);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+.verdict.better{background:var(--okbg)} .verdict.worse{background:var(--badbg)}
+.flash{color:var(--on-acc)}
+.banner{color:var(--on-acc)}

@@ -1,0 +1,4 @@
+# Celltamer on Android (Termux): pure-Python packages only — no compiler needed
+requests>=2.31
+httpx>=0.27
+dnspython>=2.6

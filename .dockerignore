@@ -1,0 +1,9 @@
+data/
+.git/
+tests/
+docs/
+termux/
+__pycache__/
+*.db*
+config.json
+celltamer.log

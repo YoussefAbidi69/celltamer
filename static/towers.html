@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower map · Celltamer</title>
+<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--line:#e6e8ec;--tx:#14171c;--mut:#6b7280;--soft:#f6f7f9;--ok:#16a34a;--okbg:#e8f7ee;--warn:#d97706;--warnbg:#fff4e0;--bad:#dc2626;--acc:#2563eb;--mono:ui-monospace,Consolas,"SF Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1015;--card:#151a21;--line:#252c36;--tx:#e8ebf0;--mut:#8b94a3;--soft:#1b2129;--okbg:#10291b;--warnbg:#2e2310;--acc:#5b8cff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:16px 18px 40px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+header a{color:var(--mut);text-decoration:none;font-size:13px} h1{font-size:19px;margin:0} .sp{flex:1}
+.btn{font:inherit;font-weight:600;font-size:13px;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--tx);cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff} .btn.on{border-color:var(--acc);color:var(--acc)}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:14px}
+#map{height:560px;border-radius:12px;z-index:0}
+@media(max-width:900px){#map{height:420px}}
+.rec{border-radius:11px;padding:11px 13px;margin-bottom:10px;background:var(--soft)}
+.rec.best{background:var(--okbg)} .rec.try{background:var(--warnbg)}
+.rec .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.rec .t{font-weight:700;font-size:15px;margin:2px 0}
+.rec .d{font-size:13px;color:var(--mut)}
+.dir{font:700 13px var(--mono);color:var(--tx)}
+.setup li{margin:6px 0} .done{color:var(--ok)} .todo{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 7px;border-bottom:1px solid var(--line);text-align:left} th{color:var(--mut);font-weight:550}
+tr.cur td{color:var(--acc);font-weight:650} tr.best td{color:var(--ok);font-weight:650}
+.muted{color:var(--mut);font-size:12.5px}
+.pin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 12px system-ui;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.leaflet-popup-content{font:13px/1.45 system-ui;margin:10px 12px}
+input{font:inherit;font-size:13px;background:var(--soft);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.banner{display:none;background:var(--acc);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+</style>
+<link rel="stylesheet" href="/static/theme.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="/">← Dashboard</a><h1>Tower map</h1><div class="sp"></div>
+    <button class="btn" id="bAdd">➕ Add a tower (from CellMapper)</button>
+    <button class="btn" id="bHome">📍 Set my home on the map</button>
+    <button class="btn" id="bGeo">Use this device's location</button>
+    <button class="btn" id="bDl">⬇ Download tower database</button>
+  </header>
+  <div class="banner" id="banner">Click your house on the map to set the home position.</div>
+
+  <div class="card" id="addCard" style="display:none">
+    <h3>Add tower at the clicked spot</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+      <label class="muted">eNB number<br><input id="aEnb" inputmode="numeric" placeholder="12345" style="width:110px"></label>
+      <label class="muted">Bands<br><input id="aBands" placeholder="1,3,20" style="width:110px"></label>
+      <label class="muted">Name (optional)<br><input id="aName" placeholder="Cité El Khalil" style="width:180px"></label>
+      <button class="btn pri" id="aSave">Save tower</button><button class="btn" id="aCancel">Cancel</button>
+    </div>
+    <div class="muted" id="aPos" style="margin-top:6px"></div>
+  </div>
+  <div class="card setup" id="setup" style="display:none"><h3>Setup</h3><ol id="steps"></ol></div>
+
+  <div class="grid">
+    <div class="card" style="padding:10px"><div id="map"></div>
+      <div class="muted" style="margin:8px 4px 0">● <b style="color:#2563eb">blue</b> = your current tower · ★ <b style="color:#16a34a">green</b> = proven best (your evening measurements) · <b style="color:#d97706">1 2 3</b> = towers to try next · grey = other sites of your operator. Positions are crowd-sourced estimates and can be off by a few hundred metres.</div>
+    </div>
+    <div>
+      <div class="card"><h3>Recommendation</h3><div id="recs"><div class="muted">Loading…</div></div></div>
+      <div class="card"><h3>How to use this</h3>
+        <ol class="muted" style="padding-left:18px;margin:0">
+          <li>Turn the outdoor unit toward the suggested direction (the bearing is from your home, 0° = north).</li>
+          <li>Use <a href="/aim">Aiming mode</a> while turning: you're looking for a <b>NEW CELL</b> alert with a better score.</li>
+          <li>Leave it there for 1–2 evenings. The site then gets your own measured evening ping here, and becomes "proven" if it's the best.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div class="card"><h3>All LTE sites of your operator nearby</h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Site (eNB)</th><th>Distance</th><th>Direction</th><th>Bands / sectors</th><th>Data points</th><th>Your evening ping</th><th>Try score</th></tr></thead><tbody id="tbl"></tbody></table></div>
+    <div class="muted" style="margin-top:8px">Tower data © <a href="https://opencellid.org" target="_blank">OpenCelliD</a> contributors, CC BY-SA 4.0 · Map © OpenStreetMap contributors.</div>
+  </div>
+</div>
+
+<script src="/static/leaflet/leaflet.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D = null, setting = false, adding = null, layer = null;
+if (!window.L) { $('map').innerHTML = '<div style="padding:20px" class="muted">The map library needs internet to load. Try again when the connection is up.</div>'; }
+const map = window.L ? L.map('map').setView([36.8065, 10.1815], 12) : null;
+if (map) L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(map);
+
+const pin = (bg, txt, size=26) => L.divIcon({className:'', html:`<div class="pin" style="background:${bg};width:${size}px;height:${size}px">${txt}</div>`, iconSize:[size,size], iconAnchor:[size/2,size/2]});
+const km = d => d < 1 ? Math.round(d*1000)+' m' : d.toFixed(1)+' km';
+const aim = s => `<span class="dir">${Math.round(s.bearing)}° ${s.dir}</span>`;
+
+function siteHtml(s, label){
+  const m = s.measured;
+  return `<b>${label||'Site'} ${s.enb}</b>${s.name?' · '+esc(s.name):''}<br>${km(s.dist_km)} away, aim ${aim(s)}${s.turn_deg!=null && !s.current ? ` (${s.turn_deg}° from your current tower)`:''}<br>`+
+    (s.bands && s.bands.length ? `Bands: ${s.bands.map(b=>'B'+b).join(', ')}${s.no_b20?' <b style="color:#16a34a">(no B20)</b>':''}<br>`:'')+
+    (s.cells.length ? `Sectors: ${s.cells.map(c=>c.hex).join(', ')}<br>Data points: ${s.samples}` : '')+
+    (s.manual ? `<br><i>Placed by you</i> · <a href="#" data-del="${s.enb}">remove</a>` : '')+
+    (m ? `<br><b>You measured:</b> ${m.minutes} min, evening ping ${m.ping_evening==null?'—':Math.round(m.ping_evening)+' ms'}, 4G RSRQ ${m.lte_rsrq==null?'—':Math.round(m.lte_rsrq)}` : '');
+}
+
+function render(){
+  const d = D, r = d.rank || {}, h = d.home;
+  // setup checklist
+  const steps = [
+    [!!d.mcc, d.mcc ? `Network detected: MCC ${d.mcc} / MNC ${d.mnc}` : 'Router not read yet — check Settings → Router (TOZED / ZLT)'],
+    [d.has_token || (d.manual||[]).length, d.has_token ? 'OpenCelliD token saved' : (d.manual||[]).length ? 'Using towers you placed (OpenCelliD optional)' : 'Get a free token at opencellid.org (Settings → Tower map), or add towers yourself with ➕'],
+    [d.db.downloaded || (d.manual||[]).length, d.db.downloaded ? `Tower database downloaded ${new Date(d.db.updated*1000).toLocaleDateString()}` : 'Click "Download tower database" (once; refresh every few months)'],
+    [h.lat!=null, h.lat!=null ? `Home position set (${h.source})` : 'Set your home: click "Set my home on the map", then click your house'],
+  ];
+  $('setup').style.display = steps.every(s=>s[0]) ? 'none' : '';
+  $('steps').innerHTML = steps.map(([ok,t]) => `<li class="${ok?'done':'todo'}">${ok?'✓':'○'} ${esc(t)}</li>`).join('');
+
+  if (map){
+    if (layer) layer.remove();
+    layer = L.layerGroup().addTo(map);
+    if (h.lat!=null){
+      L.marker([h.lat,h.lon], {icon: pin('#111827','⌂',30)}).addTo(layer).bindPopup('Your home');
+      L.circle([h.lat,h.lon], {radius: d.radius_km*1000, color:'#6b7280', weight:1, fill:false, dashArray:'4 6'}).addTo(layer);
+    }
+    const tries = r.try_next || [];
+    for (const s of d.sites){
+      let icon, label = 'Site', z = 0;
+      if (s.current){ icon = pin('#2563eb','●',30); label='Current tower'; z=900; }
+      else if (s.enb === r.proven_best){ icon = pin('#16a34a','★',30); label='Proven best'; z=800; }
+      else if (tries.includes(s.enb)){ const i = tries.indexOf(s.enb)+1; icon = pin('#d97706', i, 28); label = `Try #${i}`; z=700; }
+      else icon = s.manual ? pin('#6b7280','✎',20) : pin('#9ca3af','',14);
+      L.marker([s.lat,s.lon], {icon, zIndexOffset:z}).addTo(layer).bindPopup(siteHtml(s, label));
+      if (h.lat!=null && (s.current || tries.includes(s.enb) || s.enb===r.proven_best))
+        L.polyline([[h.lat,h.lon],[s.lat,s.lon]], {color: s.current?'#2563eb': s.enb===r.proven_best?'#16a34a':'#d97706', weight: s.current?3:2, dashArray: s.current?null:'6 6', opacity:.8}).addTo(layer);
+    }
+    const pts = d.sites.filter(s=>s.current||tries.includes(s.enb)).map(s=>[s.lat,s.lon]);
+    if (h.lat!=null) pts.push([h.lat,h.lon]);
+    if (pts.length > 1 && !render.fitted){ map.fitBounds(pts, {padding:[40,40]}); render.fitted = true; }
+    else if (h.lat!=null && !render.fitted){ map.setView([h.lat,h.lon], 14); render.fitted = true; }
+  }
+
+  // recommendations
+  const by = Object.fromEntries(d.sites.map(s=>[s.enb, s]));
+  const cur = r.current_site, best = by[r.proven_best];
+  let html = '';
+  if (!d.sites.length){
+    html = `<div class="muted">${d.db.downloaded && h.lat!=null ? 'No LTE sites of your operator in the database within '+d.radius_km+' km. Try a larger radius in Settings.' : 'Finish the setup steps to see towers.'}</div>`;
+  } else {
+    html += cur ? `<div class="rec"><div class="k">You're on now</div><div class="t">Site ${cur.enb} — ${km(cur.dist_km)}, ${aim(cur)}</div><div class="d">Cell ${esc(d.current_cell||'')}${cur.measured && cur.measured.ping_evening!=null ? ` · your evening ping here: <b>${Math.round(cur.measured.ping_evening)} ms</b>`:''}</div></div>`
+               : `<div class="rec"><div class="k">You're on now</div><div class="t">Cell ${esc(d.current_cell||'—')}</div><div class="d">This site isn't in OpenCelliD yet (or is outside the radius).</div></div>`;
+    if (best && !best.current) html += `<div class="rec best"><div class="k">★ Proven best (your evening measurements)</div><div class="t">Site ${best.enb} — aim ${aim(best)}, ${km(best.dist_km)}</div><div class="d">Evening ping ${Math.round(best.measured.ping_evening)} ms measured over ${best.measured.minutes} min. Point the unit back here.</div></div>`;
+    else if (best && best.current) html += `<div class="rec best"><div class="k">★ Proven best</div><div class="t">You're already on the best site you've measured</div><div class="d">Try one of the candidates below for an evening to compare.</div></div>`;
+    if (r.proven_note) html += `<div class="rec"><div class="k">Measured so far</div><div class="d">${esc(r.proven_note)}</div></div>`;
+    (r.try_next||[]).forEach((e,i) => { const s = by[e]; html += `<div class="rec try"><div class="k">Try #${i+1}</div><div class="t">Site ${s.enb} — aim ${aim(s)}, ${km(s.dist_km)}</div><div class="d">${s.turn_deg!=null?`${s.turn_deg}° away from your current direction · `:''}${s.bands&&s.bands.length?'bands '+s.bands.map(b=>'B'+b).join('+')+(s.no_b20?' — <b>no B20</b>':'')+' · ':''}${s.manual?'placed by you':s.cells.length+' sector(s) · '+s.samples+' data points'} · score ${s.try_score}</div></div>`; });
+    if (!(r.try_next||[]).length && !best) html += '<div class="muted">No good candidates within 4 km.</div>';
+    html += '<div class="muted">No database knows how busy a tower is at 20:00. "Try" picks are the nearest well-mapped sites in a different direction. Only your evening measurements make a site "proven".</div>';
+  }
+  $('recs').innerHTML = html;
+  $('tbl').innerHTML = d.sites.map(s => `<tr class="${s.current?'cur':s.enb===r.proven_best?'best':''}"><td style="font-family:var(--mono)">${s.enb}${s.current?' (now)':''}${s.manual?' ✎':''}</td><td>${km(s.dist_km)}</td><td>${Math.round(s.bearing)}° ${s.dir}</td><td>${s.bands&&s.bands.length?s.bands.map(b=>'B'+b).join('+'):s.cells.length}</td><td>${s.manual?'you':s.samples}</td><td>${s.measured && s.measured.ping_evening!=null ? Math.round(s.measured.ping_evening)+' ms':'—'}</td><td>${s.current?'—':s.try_score}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">—</td></tr>';
+}
+
+async function load(){ D = await (await fetch('/api/towers')).json(); render(); }
+async function setHome(lat, lon){
+  await fetch('/api/towers/home', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({lat, lon})});
+  render.fitted = false; load();
+}
+$('bHome').onclick = () => { setting = !setting; $('bHome').classList.toggle('on', setting); $('banner').style.display = setting ? 'block':'none'; };
+$('bAdd').onclick = () => { adding = 'pick'; setting = false; $('banner').textContent = 'Click where the tower is (copy the spot from CellMapper).'; $('banner').style.display = 'block'; };
+$('aCancel').onclick = () => { adding = null; $('addCard').style.display = 'none'; };
+$('aSave').onclick = async () => {
+  const body = {enb: $('aEnb').value.trim(), bands: $('aBands').value.trim(), name: $('aName').value.trim(), lat: adding.lat, lon: adding.lng};
+  const r = await fetch('/api/towers/manual', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) return alert('Enter the eNB number (e.g. 12345).');
+  adding = null; $('addCard').style.display = 'none'; ['aEnb','aBands','aName'].forEach(i=>$(i).value=''); load();
+};
+document.addEventListener('click', async e => { const d = e.target.closest('[data-del]'); if (!d) return; e.preventDefault();
+  if (!confirm('Remove tower '+d.dataset.del+' from the map?')) return; await fetch('/api/towers/manual/'+d.dataset.del, {method:'DELETE'}); map.closePopup(); load(); });
+if (map) map.on('click', e => {
+  if (adding === 'pick'){ adding = e.latlng; $('banner').style.display='none'; $('addCard').style.display='';
+    $('aPos').textContent = `Position: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`; $('aEnb').focus(); return; }
+  if (!setting) return; setting = false; $('bHome').classList.remove('on'); $('banner').style.display='none'; setHome(e.latlng.lat, e.latlng.lng); });
+$('bGeo').onclick = () => {
+  if (!navigator.geolocation) return alert('Location is not available in this browser.');
+  navigator.geolocation.getCurrentPosition(p => setHome(p.coords.latitude, p.coords.longitude),
+    () => alert('Location was blocked. Use "Set my home on the map" instead (browsers only share location on this PC, not over http from a phone).'), {enableHighAccuracy:true, timeout:15000});
+};
+$('bDl').onclick = async () => {
+  $('bDl').disabled = true; $('bDl').textContent = 'Downloading…';
+  const r = await (await fetch('/api/towers/download', {method:'POST'})).json();
+  alert(r.msg); $('bDl').disabled = false; $('bDl').textContent = '⬇ Download tower database'; load();
+};
+load();
+})();
+</script>
+</body>
+</html>
