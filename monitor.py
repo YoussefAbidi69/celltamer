@@ -121,7 +121,7 @@ class Monitor:
             self.db.x("UPDATE aim_sessions SET end=? WHERE id=?", ((last or {}).get("ts") or o["planned_end"], o["id"]))
         await self.setup_router()
         self.event("info", "Celltamer started")
-        for coro in (self._check_loop(), self._router_loop(), self._speed_loop(), self._prune_loop(),
+        for coro in (self._check_loop(), self._router_loop(), self._net_loop(), self._speed_loop(), self._prune_loop(),
                      self._guard_loop()):
             self._tasks.append(asyncio.create_task(coro))
 
@@ -340,6 +340,20 @@ class Monitor:
             self.bad_since, self.bad_alerted = None, False
 
     # ---------- router polling ----------
+    async def _net_loop(self):
+        """Switched Wi-Fi or plugged into another box? Follow the new router instead of the old address."""
+        while True:
+            await asyncio.sleep(15)
+            if (self.cfg["router"].get("ip") or "auto") != "auto" or self.busy:
+                continue
+            try:
+                gw = await asyncio.to_thread(probes.default_gateway)
+            except Exception:
+                gw = None
+            if gw and gw != self.router_ip:
+                self.event("action", f"Network changed — router {self.router_ip} → {gw}")
+                await self.setup_router()
+
     async def _router_loop(self):
         last_signal = 0.0
         while True:
